@@ -1,0 +1,348 @@
+{
+  "entities": {
+    "CreatorProfile": {
+      "title": "CreatorProfile",
+      "description": "Public creator profile visible on the social feed and creator profile pages. Contains no PII.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "handle": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32,
+          "pattern": "^[a-z0-9_.]+$"
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 80000
+        },
+        "bio": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "followersCount": {
+          "type": "number"
+        },
+        "followingCount": {
+          "type": "number"
+        },
+        "postsCount": {
+          "type": "number"
+        },
+        "isPublic": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "handle",
+        "photoURL",
+        "bio",
+        "followersCount",
+        "followingCount",
+        "postsCount",
+        "isPublic",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserPrivate": {
+      "title": "UserPrivate",
+      "description": "Strictly isolated private user record holding PII such as email.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FeedPost": {
+      "title": "FeedPost",
+      "description": "Public photo, poster, or short vertical reel published to the Social Reels & Feed.",
+      "type": "object",
+      "properties": {
+        "authorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "authorHandle": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32,
+          "pattern": "^[a-z0-9_.]+$"
+        },
+        "authorPhotoURL": {
+          "type": "string",
+          "maxLength": 80000
+        },
+        "mediaType": {
+          "type": "string",
+          "enum": ["reel", "photo", "poster"]
+        },
+        "mediaUrl": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500000
+        },
+        "caption": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "editorSource": {
+          "type": "string",
+          "enum": ["photo", "video", "poster", "upload"]
+        },
+        "audioTitle": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "audioMood": {
+          "type": "string",
+          "enum": ["lofi", "ambient", "indie", "monsoon", "none"]
+        },
+        "motionPreset": {
+          "type": "string",
+          "enum": ["zoom-in", "pan-left", "cinematic", "none"]
+        },
+        "filterCss": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "likesCount": {
+          "type": "number"
+        },
+        "commentsCount": {
+          "type": "number"
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["public"]
+        },
+        "lastCommentId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "authorId",
+        "authorName",
+        "authorHandle",
+        "authorPhotoURL",
+        "mediaType",
+        "mediaUrl",
+        "caption",
+        "editorSource",
+        "audioTitle",
+        "audioMood",
+        "motionPreset",
+        "filterCss",
+        "likesCount",
+        "commentsCount",
+        "visibility",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PostComment": {
+      "title": "PostComment",
+      "description": "Public comment attached to a FeedPost.",
+      "type": "object",
+      "properties": {
+        "postId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "authorPhotoURL": {
+          "type": "string",
+          "maxLength": 80000
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["public"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "postId",
+        "authorId",
+        "authorName",
+        "authorPhotoURL",
+        "text",
+        "visibility",
+        "createdAt"
+      ]
+    },
+    "PostLike": {
+      "title": "PostLike",
+      "description": "Atomic like edge linking a user to a FeedPost.",
+      "type": "object",
+      "properties": {
+        "postId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "postId",
+        "userId",
+        "createdAt"
+      ]
+    },
+    "FollowEdge": {
+      "title": "FollowEdge",
+      "description": "Atomic follow relationship from followerId to targetId.",
+      "type": "object",
+      "properties": {
+        "followerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "targetId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "followerId",
+        "targetId",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/creators/{creatorId}": {
+      "schema": {
+        "$ref": "#/entities/CreatorProfile"
+      },
+      "description": "Public creator profiles with follower, following, and post counts."
+    },
+    "/users_private/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserPrivate"
+      },
+      "description": "Private PII records isolated to owner only."
+    },
+    "/posts/{postId}": {
+      "schema": {
+        "$ref": "#/entities/FeedPost"
+      },
+      "description": "Public reels, edited photos, and posters published to the app feed."
+    },
+    "/posts/{postId}/comments/{commentId}": {
+      "schema": {
+        "$ref": "#/entities/PostComment"
+      },
+      "description": "Comments belonging to a specific post."
+    },
+    "/post_likes/{likeId}": {
+      "schema": {
+        "$ref": "#/entities/PostLike"
+      },
+      "description": "Like records with deterministic ID {postId}_{userId}."
+    },
+    "/follows/{followId}": {
+      "schema": {
+        "$ref": "#/entities/FollowEdge"
+      },
+      "description": "Follow relationships with deterministic ID {followerId}_{targetId}."
+    }
+  }
+}
