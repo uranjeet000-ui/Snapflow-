@@ -4,7 +4,7 @@
  */
 
 import { useState, useMemo } from 'react';
-import { Bell, Clapperboard, Film, Globe, Home, MoreVertical, Plus, Search, Shield, Sparkles, User } from 'lucide-react';
+import { Bell, Clapperboard, Film, Globe, HelpCircle, Home, MoreVertical, Plus, Search, Shield, Sparkles, User } from 'lucide-react';
 import { ActionMenuPopup } from './components/ActionMenuPopup';
 import { LiveStreamModal } from './components/LiveStreamModal';
 import { AuthSetupCard } from './components/AuthSetupModal';
@@ -163,6 +163,7 @@ function AppShell() {
   const [showAiSearchModal, setShowAiSearchModal] = useState(false);
   const [showHelpSupportModal, setShowHelpSupportModal] = useState(false);
   const [showAdminModal, setShowAdminModal] = useState(false);
+  const [showMoreMenu, setShowMoreMenu] = useState(false);
 
   const handleNavClick = (tab: AppTab) => {
     if (tab === 'profile') {
@@ -255,40 +256,6 @@ function AppShell() {
           <div className="flex items-center gap-2.5 shrink-0">
             <button
               type="button"
-              onClick={openLanguageModal}
-              aria-label="Select Language"
-              title="Change Language"
-              className="px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-700 hover:border-amber-500 text-zinc-300 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
-            >
-              <Globe className="w-4 h-4 text-amber-400" />
-              <span className="uppercase font-mono">{language}</span>
-            </button>
-            {isAdmin && (
-              <button
-                type="button"
-                onClick={() => setShowAdminModal(true)}
-                aria-label="Admin Panel"
-                title="Super Admin Dashboard (uranjeet000@gmail.com)"
-                className="px-3 py-2 rounded-xl bg-red-500/10 border border-red-500/30 hover:border-red-500 text-red-400 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
-              >
-                <Shield className="w-4 h-4" />
-                <span className="hidden sm:inline">Admin Panel</span>
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={() => setShowAiSearchModal(true)}
-              aria-label="AI Search & Trends"
-              title="AI Search & Trends (Google Search Grounded)"
-              className="px-3 py-2 rounded-xl bg-amber-500/10 border border-amber-500/30 hover:border-amber-500 text-amber-400 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
-            >
-              <Sparkles className="w-4 h-4" />
-              <span className="hidden sm:inline">AI Research</span>
-            </button>
-
-            <button
-              type="button"
               onClick={() => setShowSearchModal(true)}
               aria-label="Search profiles"
               className="p-2 rounded-xl bg-zinc-900 border border-zinc-800 hover:border-amber-500/50 text-zinc-300 hover:text-amber-400 transition-colors cursor-pointer"
@@ -327,14 +294,81 @@ function AppShell() {
               </button>
             )}
 
-            <button
-              type="button"
-              onClick={() => setShowHelpSupportModal(true)}
-              aria-label="Help & Support"
-              className="p-2 rounded-xl bg-zinc-900 border border-zinc-800 hover:border-amber-500/50 text-zinc-300 hover:text-amber-400 transition-colors cursor-pointer"
-            >
-              <MoreVertical className="w-4 h-4" />
-            </button>
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setShowMoreMenu(!showMoreMenu)}
+                aria-label="More options"
+                className="p-2 rounded-xl bg-zinc-900 border border-zinc-800 hover:border-amber-500/50 text-zinc-300 hover:text-amber-400 transition-colors cursor-pointer"
+              >
+                <MoreVertical className="w-4 h-4" />
+              </button>
+
+              {showMoreMenu && (
+                <>
+                  <div
+                    className="fixed inset-0 z-40"
+                    onClick={() => setShowMoreMenu(false)}
+                  />
+                  <div className="absolute right-0 mt-2 w-56 rounded-2xl bg-zinc-900 border border-zinc-800 shadow-2xl py-2 z-50 animate-in fade-in zoom-in-95 duration-150">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowMoreMenu(false);
+                        openLanguageModal();
+                      }}
+                      className="w-full flex items-center gap-3 px-4 py-2.5 text-xs font-semibold text-zinc-200 hover:bg-zinc-800/80 hover:text-amber-400 transition-colors text-left cursor-pointer"
+                    >
+                      <Globe className="w-4 h-4 text-amber-400 shrink-0" />
+                      <div className="flex-1 flex items-center justify-between">
+                        <span>Language</span>
+                        <span className="uppercase font-mono text-[10px] bg-zinc-800 px-1.5 py-0.5 rounded text-zinc-400">{language}</span>
+                      </div>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowMoreMenu(false);
+                        setShowAiSearchModal(true);
+                      }}
+                      className="w-full flex items-center gap-3 px-4 py-2.5 text-xs font-semibold text-zinc-200 hover:bg-zinc-800/80 hover:text-amber-400 transition-colors text-left cursor-pointer"
+                    >
+                      <Sparkles className="w-4 h-4 text-amber-400 shrink-0" />
+                      <span>AI Research</span>
+                    </button>
+
+                    {isAdmin && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowMoreMenu(false);
+                          setShowAdminModal(true);
+                        }}
+                        className="w-full flex items-center gap-3 px-4 py-2.5 text-xs font-semibold text-red-400 hover:bg-zinc-800/80 hover:text-red-300 transition-colors text-left cursor-pointer"
+                      >
+                        <Shield className="w-4 h-4 shrink-0" />
+                        <span>Admin Panel</span>
+                      </button>
+                    )}
+
+                    <div className="my-1 border-t border-zinc-800" />
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowMoreMenu(false);
+                        setShowHelpSupportModal(true);
+                      }}
+                      className="w-full flex items-center gap-3 px-4 py-2.5 text-xs font-semibold text-zinc-200 hover:bg-zinc-800/80 hover:text-amber-400 transition-colors text-left cursor-pointer"
+                    >
+                      <HelpCircle className="w-4 h-4 text-zinc-400 shrink-0" />
+                      <span>Help & Support</span>
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
           </div>
         </div>
       </header>
