@@ -10,7 +10,7 @@ import { CreatorAvatar } from './CreatorAvatar';
 import { getCloudinaryVideoUrl } from '../utils/cloudinary';
 
 export function StoryViewerModal() {
-  const { stories, activeStoryViewerUserId, openStoryViewer, closeStoryViewer, currentCreator, deleteStory, openCreatorProfile, showToast } = useApp();
+  const { stories, activeStoryViewerUserId, openStoryViewer, closeStoryViewer, currentCreator, deleteStory, openCreatorProfile, showToast, isMuted } = useApp();
 
   const [currentIndex, setCurrentIndex] = useState(0);
   const [progress, setProgress] = useState(0);
@@ -202,7 +202,7 @@ export function StoryViewerModal() {
               autoPlay
               playsInline
               {...{ 'webkit-playsinline': 'true' } as any}
-              muted
+              muted={isMuted}
               loop
               controls
               crossOrigin="anonymous"

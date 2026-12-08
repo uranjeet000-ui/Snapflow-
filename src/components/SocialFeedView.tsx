@@ -51,6 +51,7 @@ function ReelCard({
     toggleSave,
     deletePost,
     openHashtagExplorer,
+    isMuted,
   } = useApp();
 
   const authorCreator = creatorsMap[post.authorId];
@@ -95,7 +96,7 @@ function ReelCard({
   useEffect(() => {
     const vid = videoRef.current;
     if (vid) {
-      vid.muted = false;
+      vid.muted = isMuted;
       if (isActive && !isPaused) {
         void vid.play().catch(() => {});
       } else {
@@ -104,11 +105,11 @@ function ReelCard({
     }
 
     if (isActive && !isPaused) {
-      reelAudioEngine.playMood(post.audioMood, false);
+      reelAudioEngine.playMood(post.audioMood, isMuted);
     } else {
       reelAudioEngine.stop();
     }
-  }, [isActive, isPaused, post.audioMood]);
+  }, [isActive, isPaused, post.audioMood, isMuted]);
 
   const motionClass =
     post.motionPreset === 'zoom-in'
@@ -190,7 +191,7 @@ function ReelCard({
             playsInline
             {...{ 'webkit-playsinline': 'true' } as any}
             crossOrigin="anonymous"
-            muted={false}
+            muted={isMuted}
             onError={() => setVideoError(true)}
             preload={isActive || idx === activeIndex + 1 ? 'auto' : 'metadata'}
             className="w-full h-full object-contain bg-black"

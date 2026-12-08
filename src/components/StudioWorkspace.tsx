@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { Clapperboard, Image as ImageIcon, LayoutTemplate } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import type { StudioTool } from '../types';
@@ -13,6 +14,23 @@ const STUDIO_TOOLS: { id: StudioTool; label: string; icon: typeof ImageIcon }[] 
 
 export function StudioWorkspace() {
   const { activeStudioTool, openStudioTool } = useApp();
+
+  useEffect(() => {
+    const interval = window.setInterval(() => {
+      try {
+        const progressData = {
+          activeStudioTool,
+          savedAtMs: Date.now(),
+          savedAtIso: new Date().toISOString(),
+        };
+        localStorage.setItem('snapflow_studio_autosave', JSON.stringify(progressData));
+      } catch {
+        // Ignore storage quota or disabled localStorage
+      }
+    }, 30000);
+
+    return () => window.clearInterval(interval);
+  }, [activeStudioTool]);
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 pb-28 space-y-8">
