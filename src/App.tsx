@@ -197,7 +197,7 @@ function AppShell() {
           <AuthSetupCard mode="inline" />
         </div>
 
-        {languageModalOpen && <LanguageSelectorModal isInitialSetup={!localStorage.getItem('snapflow_language')} onClose={closeLanguageModal} />}
+        {languageModalOpen && <LanguageSelectorModal isInitialSetup={false} onClose={closeLanguageModal} />}
 
         {toastMessage && (
           <div
@@ -215,7 +215,7 @@ function AppShell() {
     <div className="min-h-dvh w-full max-w-[100vw] overflow-x-hidden bg-zinc-950 text-zinc-100 flex flex-col">
       {/* 3D Intro Splash Screen */}
       {showSplash && <SplashScreen3D onComplete={() => setShowSplash(false)} />}
-      {languageModalOpen && <LanguageSelectorModal isInitialSetup={!localStorage.getItem('snapflow_language')} onClose={closeLanguageModal} />}
+      {languageModalOpen && <LanguageSelectorModal isInitialSetup={false} onClose={closeLanguageModal} />}
 
       {/* Top Bar Contract: 1-row, 3 zones (Wordmark — 4 concise links — 1 primary action) */}
       <header className="sticky top-0 z-30 h-14 w-full max-w-[100vw] bg-zinc-950/90 backdrop-blur-md border-b border-zinc-800/80">

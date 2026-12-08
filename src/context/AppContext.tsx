@@ -319,9 +319,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return getTranslation(language, key);
   }, [language]);
 
-  const [languageModalOpen, setLanguageModalOpen] = useState(() => {
-    return !localStorage.getItem(SNAPFLOW_LANGUAGE_KEY);
-  });
+  const [languageModalOpen, setLanguageModalOpen] = useState(false);
   const openLanguageModal = useCallback(() => setLanguageModalOpen(true), []);
   const closeLanguageModal = useCallback(() => setLanguageModalOpen(false), []);
 
