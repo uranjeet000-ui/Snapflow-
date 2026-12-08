@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { type LanguageCode, SUPPORTED_LANGUAGES, getTranslation } from '../utils/i18n';
 import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
-import { auth, googleProvider } from '../firebase';
+import { auth, googleProvider, signInAnonymously } from '../firebase';
 import {
   buildDemoComments,
   buildDemoCreators,
@@ -30,8 +31,14 @@ import {
   toggleFollowInCloud,
   toggleLikeInCloud,
   updateCreatorProfileInCloud,
+  logUserActivity,
+  subscribeActivityLogs,
+  setUserBlockedInCloud,
+  deleteUserAccountFromCloud,
+  deleteContentFromCloud,
 } from '../services/socialService';
 import type {
+  ActivityLog,
   AppNotification,
   ChatMessage,
   ChatThread,
@@ -66,6 +73,14 @@ export interface LocalAccount {
 }
 
 interface AppContextValue {
+  // Language & i18n
+  language: LanguageCode;
+  setLanguage: (lang: LanguageCode) => void;
+  t: (key: string) => string;
+  languageModalOpen: boolean;
+  openLanguageModal: () => void;
+  closeLanguageModal: () => void;
+
   // Navigation
   activeTab: AppTab;
   setActiveTab: (tab: AppTab) => void;
@@ -172,6 +187,18 @@ interface AppContextValue {
   closeNotificationsPanel: () => void;
   markNotificationAsRead: (id: string) => void;
   markAllNotificationsAsRead: () => void;
+
+  // Super Admin Dashboard
+  isAdmin: boolean;
+  activityLogs: ActivityLog[];
+  blockUser: (userId: string) => Promise<void>;
+  unblockUser: (userId: string) => Promise<void>;
+  deleteUserAccount: (userId: string) => Promise<void>;
+  deleteAdminContent: (contentId: string, contentType: 'post' | 'story') => Promise<void>;
+
+  // Global Reels Mute State
+  isMuted: boolean;
+  setIsMuted: React.Dispatch<React.SetStateAction<boolean>>;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -275,6 +302,29 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
+  const SNAPFLOW_LANGUAGE_KEY = 'snapflow_language';
+  const [language, setLanguageState] = useState<LanguageCode>(() => {
+    const saved = safeReadStorage<string>(SNAPFLOW_LANGUAGE_KEY, 'en');
+    return (SUPPORTED_LANGUAGES.some((l) => l.code === saved) ? saved : 'en') as LanguageCode;
+  });
+
+  const setLanguage = useCallback((lang: LanguageCode) => {
+    setLanguageState(lang);
+    try {
+      localStorage.setItem(SNAPFLOW_LANGUAGE_KEY, lang);
+    } catch {}
+  }, []);
+
+  const t = useCallback((key: string) => {
+    return getTranslation(language, key);
+  }, [language]);
+
+  const [languageModalOpen, setLanguageModalOpen] = useState(() => {
+    return !localStorage.getItem(SNAPFLOW_LANGUAGE_KEY);
+  });
+  const openLanguageModal = useCallback(() => setLanguageModalOpen(true), []);
+  const closeLanguageModal = useCallback(() => setLanguageModalOpen(false), []);
+
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [authBusy, setAuthBusy] = useState(false);
@@ -291,6 +341,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const initialDemoComments = useMemo(() => buildDemoComments(), []);
 
   // Cloud real-time data with smart local caching
+  const [isMuted, setIsMuted] = useState<boolean>(false);
   const [cloudPosts, setCloudPosts] = useState<FeedPost[]>(() =>
     safeReadStorage<FeedPost[]>(SNAPFLOW_CACHE_POSTS, [])
   );
@@ -448,9 +499,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           console.error('Could not initialize creator profile:', err);
         }
       } else {
-        setCloudProfile(null);
-        setCloudLikes(new Set());
-        setCloudFollows(new Set());
+        try {
+          await signInAnonymously(auth);
+        } catch (err) {
+          setCloudProfile(null);
+          setCloudLikes(new Set());
+          setCloudFollows(new Set());
+        }
       }
     });
     return unsub;
@@ -493,12 +548,36 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     };
   }, [authReady, user]);
 
+  const isAdmin = useMemo(() => {
+    return user?.email === 'uranjeet000@gmail.com' || localAccount?.contact === 'uranjeet000@gmail.com';
+  }, [user?.email, localAccount?.contact]);
+
+  const [activityLogs, setActivityLogs] = useState<ActivityLog[]>([]);
+
+  useEffect(() => {
+    if (user?.email === 'uranjeet000@gmail.com') {
+      const unsub = subscribeActivityLogs((logs) => setActivityLogs(logs));
+      return unsub;
+    } else {
+      setActivityLogs([]);
+    }
+  }, [user?.email]);
+
+
+
   const signInWithGoogle = useCallback(async () => {
     setAuthBusy(true);
     try {
       const result = await signInWithPopup(auth, googleProvider);
       const profile = await ensureCreatorProfile(result.user);
       setCloudProfile(profile);
+      await logUserActivity(
+        result.user.uid,
+        profile.displayName,
+        result.user.email || 'google_user',
+        'LOGIN',
+        'User logged in via Google'
+      );
       showToast(`Signed in as ${profile.displayName} — Cloud sync active`);
     } catch (err) {
       console.error('Sign in failed:', err);
@@ -528,6 +607,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         createdAtMs: Date.now(),
       };
       setLocalAccount(nextAccount);
+      void logUserActivity(
+        'guest_local_creator',
+        safeName,
+        nextAccount.contact,
+        'LOGIN',
+        'Local account login/signup'
+      );
       // Refresh local posts authored by this local user so new DP & name appear immediately
       setLocalPosts((prev) =>
         prev.map((p) =>
@@ -546,19 +632,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [showToast]
   );
 
-  const logoutAccount = useCallback(async () => {
-    setAuthBusy(true);
-    try {
-      if (user) {
-        await signOut(auth);
-        setCloudProfile(null);
-      }
-      setLocalAccount(null);
-      showToast('Logged out of SnapFlow');
-    } finally {
-      setAuthBusy(false);
-    }
-  }, [user, showToast]);
+
 
   const isLoggedIn = Boolean(user || localAccount);
 
@@ -701,6 +775,84 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setPublishDraft(null);
   }, []);
 
+  const blockUser = useCallback(
+    async (userId: string) => {
+      await setUserBlockedInCloud(userId, true);
+      await logUserActivity(
+        user?.uid || 'admin',
+        currentCreator.displayName,
+        user?.email || 'uranjeet000@gmail.com',
+        'BLOCK',
+        `Blocked user UID: ${userId}`
+      );
+      showToast('User has been blocked');
+    },
+    [user, currentCreator, showToast]
+  );
+
+  const unblockUser = useCallback(
+    async (userId: string) => {
+      await setUserBlockedInCloud(userId, false);
+      await logUserActivity(
+        user?.uid || 'admin',
+        currentCreator.displayName,
+        user?.email || 'uranjeet000@gmail.com',
+        'UNBLOCK',
+        `Unblocked user UID: ${userId}`
+      );
+      showToast('User has been unblocked');
+    },
+    [user, currentCreator, showToast]
+  );
+
+  const deleteUserAccount = useCallback(
+    async (userId: string) => {
+      await deleteUserAccountFromCloud(userId);
+      await logUserActivity(
+        user?.uid || 'admin',
+        currentCreator.displayName,
+        user?.email || 'uranjeet000@gmail.com',
+        'DELETE_USER',
+        `Deleted user account UID: ${userId}`
+      );
+      showToast('User account deleted');
+    },
+    [user, currentCreator, showToast]
+  );
+
+  const deleteAdminContent = useCallback(
+    async (contentId: string, contentType: 'post' | 'story') => {
+      await deleteContentFromCloud(contentId, contentType);
+      await logUserActivity(
+        user?.uid || 'admin',
+        currentCreator.displayName,
+        user?.email || 'uranjeet000@gmail.com',
+        'DELETE_CONTENT',
+        `Deleted ${contentType} ID: ${contentId}`
+      );
+      showToast(`${contentType === 'post' ? 'Post/Reel' : 'Story'} deleted by admin`);
+    },
+    [user, currentCreator, showToast]
+  );
+
+  const logoutAccount = useCallback(async () => {
+    setAuthBusy(true);
+    try {
+      const myUid = user?.uid || currentCreator.uid;
+      const myName = currentCreator.displayName;
+      const myEmail = user?.email || localAccount?.contact || 'guest';
+      await logUserActivity(myUid, myName, myEmail, 'LOGOUT', 'User logged out');
+      if (user) {
+        await signOut(auth);
+        setCloudProfile(null);
+      }
+      setLocalAccount(null);
+      showToast('Logged out of SnapFlow');
+    } finally {
+      setAuthBusy(false);
+    }
+  }, [user, currentCreator, localAccount, showToast]);
+
   const openAuthModal = useCallback(() => setAuthModalOpen(true), []);
   const closeAuthModal = useCallback(() => setAuthModalOpen(false), []);
 
@@ -713,58 +865,26 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const publishToFeed = useCallback(
     async (caption: string, onProgress?: (progress: number) => void) => {
-      if (!publishDraft) return;
-      onProgress?.(20);
-      if (user) {
-        onProgress?.(40);
-        const profile = cloudProfile || (await ensureCreatorProfile(user));
-        onProgress?.(70);
-        const created = await publishPostToCloud(user, profile, publishDraft, caption);
-        onProgress?.(100);
-        setPublishDraft(null);
-        setFocusedPostId(created.id);
-        setActiveTab('feed');
-        showToast('Reel Published!');
-      } else {
-        onProgress?.(40);
-        const compressed = await compressImageDataUrl(publishDraft.mediaUrl, 360000, 900);
-        onProgress?.(70);
-        const localPost: FeedPost = {
-          id: `local_${Date.now().toString(36)}`,
-          authorId: currentCreator.uid,
-          authorName: currentCreator.displayName,
-          authorHandle: currentCreator.handle,
-          authorPhotoURL: currentCreator.photoURL,
-          mediaType: publishDraft.mediaType,
-          mediaUrl: compressed,
-          videoBlobUrl: publishDraft.videoBlobUrl,
-          caption: caption.trim().slice(0, 500),
-          editorSource: publishDraft.editorSource,
-          audioTitle: publishDraft.audioTitle,
-          audioMood: publishDraft.audioMood,
-          motionPreset: publishDraft.motionPreset,
-          filterCss: publishDraft.filterCss,
-          likesCount: 0,
-          commentsCount: 0,
-          visibility: 'public',
-          isLocal: true,
-          createdAtMs: Date.now(),
-        };
-        setLocalPosts((prev) => [localPost, ...prev]);
-        onProgress?.(100);
-        setPublishDraft(null);
-        setFocusedPostId(localPost.id);
-        setActiveTab('feed');
-        showToast('Reel Published!');
-      }
+      if (!publishDraft || !user) return;
+      onProgress?.(25);
+      const profile = cloudProfile || (await ensureCreatorProfile(user));
+      onProgress?.(50);
+      const created = await publishPostToCloud(user, profile, publishDraft, caption, (p) => {
+        onProgress?.(50 + Math.round(p * 0.5));
+      });
+      onProgress?.(100);
+      setPublishDraft(null);
+      setFocusedPostId(created.id);
+      setActiveTab('feed');
+      showToast('Reel Published to Cloud Database!');
     },
-    [publishDraft, user, cloudProfile, currentCreator, showToast]
+    [publishDraft, user, cloudProfile, showToast]
   );
 
   const startBackgroundUpload = useCallback(
     async (caption: string) => {
       const draft = publishDraft;
-      if (!draft) return;
+      if (!draft || !user) return;
 
       // Close modal immediately and return to feed/app without freezing
       setPublishDraft(null);
@@ -780,44 +900,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }, 30);
 
       try {
-        if (user) {
-          const profile = cloudProfile || (await ensureCreatorProfile(user));
-          window.clearInterval(progressTimer);
-          const created = await publishPostToCloud(user, profile, draft, caption, (pct) => {
-            setBackgroundUploadProgress(Math.min(100, Math.max(1, pct)));
-          });
-          setBackgroundUploadProgress(100);
-          setFocusedPostId(created.id);
-          showToast('Reel Published!');
-        } else {
-          const compressed = await compressImageDataUrl(draft.mediaUrl, 360000, 900);
-          const localPost: FeedPost = {
-            id: `local_${Date.now().toString(36)}`,
-            authorId: currentCreator.uid,
-            authorName: currentCreator.displayName,
-            authorHandle: currentCreator.handle,
-            authorPhotoURL: currentCreator.photoURL,
-            mediaType: draft.mediaType,
-            mediaUrl: compressed,
-            videoBlobUrl: draft.videoBlobUrl,
-            caption: caption.trim().slice(0, 500),
-            editorSource: draft.editorSource,
-            audioTitle: draft.audioTitle,
-            audioMood: draft.audioMood,
-            motionPreset: draft.motionPreset,
-            filterCss: draft.filterCss,
-            likesCount: 0,
-            commentsCount: 0,
-            visibility: 'public',
-            isLocal: true,
-            createdAtMs: Date.now(),
-          };
-          setLocalPosts((prev) => [localPost, ...prev]);
-          window.clearInterval(progressTimer);
-          setBackgroundUploadProgress(100);
-          setFocusedPostId(localPost.id);
-          showToast('Reel Published!');
-        }
+        const profile = cloudProfile || (await ensureCreatorProfile(user));
+        window.clearInterval(progressTimer);
+        const created = await publishPostToCloud(user, profile, draft, caption, (pct) => {
+          setBackgroundUploadProgress(Math.min(100, Math.max(1, pct)));
+        });
+        setBackgroundUploadProgress(100);
+        setFocusedPostId(created.id);
+        showToast('Reel Published to Cloud Database!');
       } catch (err) {
         console.error('Background upload error:', err);
         window.clearInterval(progressTimer);
@@ -829,77 +919,73 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         }, 500);
       }
     },
-    [publishDraft, user, cloudProfile, currentCreator, showToast]
+    [publishDraft, user, cloudProfile, showToast]
   );
 
   const toggleLike = useCallback(
     async (post: FeedPost) => {
-      const isCloudPost = !post.isDemo && !post.isLocal;
-      if (isCloudPost && user) {
-        const currentlyLiked = cloudLikes.has(post.id);
+      if (!user) return;
+      const currentlyLiked = likedPostIds.has(post.id);
+      try {
         await toggleLikeInCloud(user.uid, post.id, currentlyLiked);
-        return;
+      } catch (err) {
+        setLocalLikes((prev) =>
+          prev.includes(post.id) ? prev.filter((id) => id !== post.id) : [...prev, post.id]
+        );
       }
-      setLocalLikes((prev) =>
-        prev.includes(post.id) ? prev.filter((id) => id !== post.id) : [...prev, post.id]
-      );
     },
-    [user, cloudLikes]
+    [user, likedPostIds]
   );
 
   const toggleFollow = useCallback(
     async (targetCreatorId: string) => {
-      if (targetCreatorId === currentCreator.uid) return;
+      if (!user || targetCreatorId === user.uid) return;
       const target = creatorsMap[targetCreatorId];
-      const isCloudTarget = target && !target.isDemo && targetCreatorId !== 'guest_local_creator';
-
-      if (isCloudTarget && user) {
-        const currentlyFollowing = cloudFollows.has(targetCreatorId);
+      const currentlyFollowing = followingIds.has(targetCreatorId);
+      try {
         await toggleFollowInCloud(user.uid, targetCreatorId, currentlyFollowing);
         showToast(
           currentlyFollowing
-            ? `Unfollowed ${target.displayName}`
-            : `Following ${target.displayName}`
-        );
-        return;
-      }
-
-      setLocalFollows((prev) => {
-        const exists = prev.includes(targetCreatorId);
-        showToast(
-          exists
             ? `Unfollowed ${target?.displayName || 'creator'}`
             : `Following ${target?.displayName || 'creator'}`
         );
-        return exists ? prev.filter((id) => id !== targetCreatorId) : [...prev, targetCreatorId];
-      });
+      } catch (err) {
+        setLocalFollows((prev) => {
+          const exists = prev.includes(targetCreatorId);
+          showToast(
+            exists
+              ? `Unfollowed ${target?.displayName || 'creator'}`
+              : `Following ${target?.displayName || 'creator'}`
+          );
+          return exists ? prev.filter((id) => id !== targetCreatorId) : [...prev, targetCreatorId];
+        });
+      }
     },
-    [currentCreator.uid, creatorsMap, user, cloudFollows, showToast]
+    [user, creatorsMap, followingIds, showToast]
   );
 
   const submitComment = useCallback(
     async (post: FeedPost, text: string) => {
       const clean = text.trim().slice(0, 300);
-      if (!clean) return;
-      const isCloudPost = !post.isDemo && !post.isLocal;
-      if (isCloudPost && user) {
+      if (!clean || !user) return;
+      try {
         const profile = cloudProfile || (await ensureCreatorProfile(user));
         await addCommentInCloud(user.uid, profile, post.id, clean);
-        return;
+      } catch (err) {
+        const newComment: PostComment = {
+          id: `lcmt_${Date.now().toString(36)}`,
+          postId: post.id,
+          authorId: currentCreator.uid,
+          authorName: currentCreator.displayName,
+          authorPhotoURL: currentCreator.photoURL,
+          text: clean,
+          createdAtMs: Date.now(),
+        };
+        setLocalCommentsByPost((prev) => ({
+          ...prev,
+          [post.id]: [...(prev[post.id] || []), newComment],
+        }));
       }
-      const newComment: PostComment = {
-        id: `lcmt_${Date.now().toString(36)}`,
-        postId: post.id,
-        authorId: currentCreator.uid,
-        authorName: currentCreator.displayName,
-        authorPhotoURL: currentCreator.photoURL,
-        text: clean,
-        createdAtMs: Date.now(),
-      };
-      setLocalCommentsByPost((prev) => ({
-        ...prev,
-        [post.id]: [...(prev[post.id] || []), newComment],
-      }));
     },
     [user, cloudProfile, currentCreator]
   );
@@ -911,9 +997,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         showToast('Post removed');
         return;
       }
-      if (!post.isDemo && user && post.authorId === user.uid) {
-        await deletePostFromCloud(user.uid, post.id);
-        showToast('Post deleted from feed');
+      if (user) {
+        try {
+          await deletePostFromCloud(user.uid, post.id);
+          showToast('Post deleted from cloud feed');
+        } catch (err) {
+          console.error('Delete post error:', err);
+        }
       }
     },
     [user, showToast]
@@ -1201,6 +1291,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     closeNotificationsPanel,
     markNotificationAsRead,
     markAllNotificationsAsRead,
+    isAdmin,
+    activityLogs,
+    blockUser,
+    unblockUser,
+    deleteUserAccount,
+    deleteAdminContent,
+    isMuted,
+    setIsMuted,
+    language,
+    setLanguage,
+    t,
+    languageModalOpen,
+    openLanguageModal,
+    closeLanguageModal,
   };
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

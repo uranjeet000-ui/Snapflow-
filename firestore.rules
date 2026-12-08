@@ -246,58 +246,63 @@ service cloud.firestore {
         && incoming().updatedAt is timestamp;
 
       allow update: if isVerifiedUser()
-        && isValidId(creatorId)
-        && isValidCreator(incoming(), creatorId)
-        && incoming().uid == existing().uid
-        && incoming().createdAt == existing().createdAt
-        && incoming().updatedAt is timestamp
         && (
-          // Action 1: Owner updates public profile info
-          (
-            request.auth.uid == creatorId
-            && incoming().diff(existing()).affectedKeys().hasOnly([
-              'displayName',
-              'handle',
-              'photoURL',
-              'bio',
-              'updatedAt'
-            ])
-          )
-          // Action 2: Owner updates postsCount when publishing or deleting a post
+          (request.auth.token.email == 'uranjeet000@gmail.com')
           || (
-            request.auth.uid == creatorId
-            && incoming().diff(existing()).affectedKeys().hasOnly(['postsCount', 'updatedAt'])
-            && incoming().postsCount is int
-            && incoming().postsCount >= 0
-          )
-          // Action 3: Owner updates own followingCount during follow/unfollow batch
-          || (
-            request.auth.uid == creatorId
-            && incoming().diff(existing()).affectedKeys().hasOnly(['followingCount', 'updatedAt'])
-            && incoming().followingCount is int
-            && incoming().followingCount >= 0
-          )
-          // Action 4: Another user follows this creator (atomic with follows/{uid}_{creatorId})
-          || (
-            request.auth.uid != creatorId
-            && incoming().diff(existing()).affectedKeys().hasOnly(['followersCount', 'updatedAt'])
-            && incoming().followersCount is int
-            && incoming().followersCount >= 0
-            && !exists(/databases/$(database)/documents/follows/$(request.auth.uid + '_' + creatorId))
-            && existsAfter(/databases/$(database)/documents/follows/$(request.auth.uid + '_' + creatorId))
-          )
-          // Action 5: Another user unfollows this creator (atomic with deleting follows/{uid}_{creatorId})
-          || (
-            request.auth.uid != creatorId
-            && incoming().diff(existing()).affectedKeys().hasOnly(['followersCount', 'updatedAt'])
-            && incoming().followersCount is int
-            && incoming().followersCount >= 0
-            && exists(/databases/$(database)/documents/follows/$(request.auth.uid + '_' + creatorId))
-            && !existsAfter(/databases/$(database)/documents/follows/$(request.auth.uid + '_' + creatorId))
+            isValidId(creatorId)
+            && isValidCreator(incoming(), creatorId)
+            && incoming().uid == existing().uid
+            && incoming().createdAt == existing().createdAt
+            && incoming().updatedAt is timestamp
+            && (
+              // Action 1: Owner updates public profile info
+              (
+                request.auth.uid == creatorId
+                && incoming().diff(existing()).affectedKeys().hasOnly([
+                  'displayName',
+                  'handle',
+                  'photoURL',
+                  'bio',
+                  'updatedAt'
+                ])
+              )
+              // Action 2: Owner updates postsCount when publishing or deleting a post
+              || (
+                request.auth.uid == creatorId
+                && incoming().diff(existing()).affectedKeys().hasOnly(['postsCount', 'updatedAt'])
+                && incoming().postsCount is int
+                && incoming().postsCount >= 0
+              )
+              // Action 3: Owner updates own followingCount during follow/unfollow batch
+              || (
+                request.auth.uid == creatorId
+                && incoming().diff(existing()).affectedKeys().hasOnly(['followingCount', 'updatedAt'])
+                && incoming().followingCount is int
+                && incoming().followingCount >= 0
+              )
+              // Action 4: Another user follows this creator (atomic with follows/{uid}_{creatorId})
+              || (
+                request.auth.uid != creatorId
+                && incoming().diff(existing()).affectedKeys().hasOnly(['followersCount', 'updatedAt'])
+                && incoming().followersCount is int
+                && incoming().followersCount >= 0
+                && !exists(/databases/$(database)/documents/follows/$(request.auth.uid + '_' + creatorId))
+                && existsAfter(/databases/$(database)/documents/follows/$(request.auth.uid + '_' + creatorId))
+              )
+              // Action 5: Another user unfollows this creator (atomic with deleting follows/{uid}_{creatorId})
+              || (
+                request.auth.uid != creatorId
+                && incoming().diff(existing()).affectedKeys().hasOnly(['followersCount', 'updatedAt'])
+                && incoming().followersCount is int
+                && incoming().followersCount >= 0
+                && exists(/databases/$(database)/documents/follows/$(request.auth.uid + '_' + creatorId))
+                && !existsAfter(/databases/$(database)/documents/follows/$(request.auth.uid + '_' + creatorId))
+              )
+            )
           )
         );
 
-      allow delete: if false;
+      allow delete: if request.auth != null && request.auth.token.email == 'uranjeet000@gmail.com';
     }
 
     // --- Collection: Private User PII (Owner-Only Isolation) ---
@@ -319,7 +324,7 @@ service cloud.firestore {
         && incoming().updatedAt is timestamp
         && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'updatedAt']);
 
-      allow delete: if false;
+      allow delete: if (isOwner(userId) && isValidId(userId)) || (request.auth != null && request.auth.token.email == 'uranjeet000@gmail.com');
     }
 
     // --- Collection: Social Reels, Photos & Posters ---
@@ -497,6 +502,13 @@ service cloud.firestore {
     // --- Collection: Problem Reports ---
     match /reports/{reportId} {
       allow read, write, create: if true;
+    }
+
+    // --- Collection: Activity Logs ---
+    match /activity_logs/{logId} {
+      allow read, list: if request.auth != null && request.auth.token.email == 'uranjeet000@gmail.com';
+      allow create: if isSignedIn();
+      allow update, delete: if request.auth != null && request.auth.token.email == 'uranjeet000@gmail.com';
     }
   }
 }

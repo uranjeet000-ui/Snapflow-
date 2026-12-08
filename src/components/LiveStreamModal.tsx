@@ -153,7 +153,9 @@ export function LiveStreamModal({ onClose }: { onClose: () => void }) {
           ref={videoRef}
           autoPlay
           playsInline
+          {...{ 'webkit-playsinline': 'true' } as any}
           muted
+          crossOrigin="anonymous"
           className="w-full h-full object-cover transform -scale-x-100"
         />
         <div className="absolute inset-0 bg-gradient-to-b from-black/75 via-transparent to-black/85 pointer-events-none" />

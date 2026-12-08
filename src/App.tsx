@@ -4,10 +4,12 @@
  */
 
 import { useState, useMemo } from 'react';
-import { Bell, Clapperboard, Film, Home, MoreVertical, Plus, Search, Sparkles, User } from 'lucide-react';
+import { Bell, Clapperboard, Film, Globe, Home, MoreVertical, Plus, Search, Shield, Sparkles, User } from 'lucide-react';
 import { ActionMenuPopup } from './components/ActionMenuPopup';
 import { LiveStreamModal } from './components/LiveStreamModal';
 import { AuthSetupCard } from './components/AuthSetupModal';
+import { LanguageSelectorModal } from './components/LanguageSelectorModal';
+import { AdminPanelModal } from './components/AdminPanelModal';
 import { UserAvatarButton } from './components/UserAvatarButton';
 import { CreatorProfileView } from './components/CreatorProfileView';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -147,6 +149,12 @@ function AppShell() {
     isNotificationsPanelOpen,
     openNotificationsPanel,
     closeNotificationsPanel,
+    isAdmin,
+    languageModalOpen,
+    openLanguageModal,
+    closeLanguageModal,
+    language,
+    t,
   } = useApp();
 
   const [showSplash, setShowSplash] = useState(true);
@@ -154,6 +162,7 @@ function AppShell() {
   const [showSearchModal, setShowSearchModal] = useState(false);
   const [showAiSearchModal, setShowAiSearchModal] = useState(false);
   const [showHelpSupportModal, setShowHelpSupportModal] = useState(false);
+  const [showAdminModal, setShowAdminModal] = useState(false);
 
   const handleNavClick = (tab: AppTab) => {
     if (tab === 'profile') {
@@ -165,15 +174,30 @@ function AppShell() {
 
   if (!isLoggedIn) {
     return (
-      <div className="min-h-dvh bg-zinc-950 text-zinc-100 flex flex-col items-center justify-center p-4">
+      <div className="min-h-dvh w-full max-w-[100vw] overflow-x-hidden bg-zinc-950 text-zinc-100 flex flex-col items-center justify-center p-4 relative">
         {showSplash && <SplashScreen3D onComplete={() => setShowSplash(false)} />}
-        <div className="w-full max-w-md space-y-6 text-center animate-in fade-in duration-300">
+        <div className="absolute top-4 right-4">
+          <button
+            type="button"
+            onClick={openLanguageModal}
+            aria-label="Select Language"
+            className="px-3.5 py-2 rounded-xl bg-zinc-900 border border-zinc-700 hover:border-amber-500 text-zinc-200 text-xs font-semibold flex items-center gap-2 cursor-pointer shadow-lg"
+          >
+            <Globe className="w-4 h-4 text-amber-400" />
+            <span className="uppercase font-mono">{language}</span>
+          </button>
+        </div>
+
+        <div className="w-full max-w-md space-y-6 text-center animate-in fade-in duration-300 pt-6">
           <div>
             <h1 className="font-display text-4xl font-bold tracking-tight text-amber-400 mb-2">SnapFlow</h1>
             <p className="text-sm text-zinc-400">Edit, Create & Share — Please log in or sign up to access SnapFlow.</p>
           </div>
           <AuthSetupCard mode="inline" />
         </div>
+
+        {languageModalOpen && <LanguageSelectorModal isInitialSetup={!localStorage.getItem('snapflow_language')} onClose={closeLanguageModal} />}
+
         {toastMessage && (
           <div
             role="status"
@@ -187,12 +211,13 @@ function AppShell() {
   }
 
   return (
-    <div className="min-h-dvh bg-zinc-950 text-zinc-100 flex flex-col">
+    <div className="min-h-dvh w-full max-w-[100vw] overflow-x-hidden bg-zinc-950 text-zinc-100 flex flex-col">
       {/* 3D Intro Splash Screen */}
       {showSplash && <SplashScreen3D onComplete={() => setShowSplash(false)} />}
+      {languageModalOpen && <LanguageSelectorModal isInitialSetup={!localStorage.getItem('snapflow_language')} onClose={closeLanguageModal} />}
 
       {/* Top Bar Contract: 1-row, 3 zones (Wordmark — 4 concise links — 1 primary action) */}
-      <header className="sticky top-0 z-30 h-14 bg-zinc-950/90 backdrop-blur-md border-b border-zinc-800/80">
+      <header className="sticky top-0 z-30 h-14 w-full max-w-[100vw] bg-zinc-950/90 backdrop-blur-md border-b border-zinc-800/80">
         <div className="max-w-7xl mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-8">
           <button
             type="button"
@@ -205,11 +230,11 @@ function AppShell() {
           <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-zinc-400">
             {(
               [
-                { id: 'home', label: 'Home' },
-                { id: 'feed', label: 'Social Reels' },
-                { id: 'studio', label: 'Studio' },
-                { id: 'messages', label: 'Messages' },
-                { id: 'profile', label: 'Profile' },
+                { id: 'home', label: t('home') },
+                { id: 'feed', label: t('reels') },
+                { id: 'studio', label: t('studio') },
+                { id: 'messages', label: t('messages') },
+                { id: 'profile', label: t('profile') },
               ] as const
             ).map((item) => (
               <button
@@ -228,6 +253,29 @@ function AppShell() {
           </nav>
 
           <div className="flex items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={openLanguageModal}
+              aria-label="Select Language"
+              title="Change Language"
+              className="px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-700 hover:border-amber-500 text-zinc-300 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+            >
+              <Globe className="w-4 h-4 text-amber-400" />
+              <span className="uppercase font-mono">{language}</span>
+            </button>
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => setShowAdminModal(true)}
+                aria-label="Admin Panel"
+                title="Super Admin Dashboard (uranjeet000@gmail.com)"
+                className="px-3 py-2 rounded-xl bg-red-500/10 border border-red-500/30 hover:border-red-500 text-red-400 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <Shield className="w-4 h-4" />
+                <span className="hidden sm:inline">Admin Panel</span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => setShowAiSearchModal(true)}
@@ -328,7 +376,7 @@ function AppShell() {
       )}
 
       {/* Main Content */}
-      <main className="flex-1 min-h-0">
+      <main className="flex-1 min-h-0 w-full max-w-[100vw] overflow-x-hidden">
         {activeTab === 'home' && <HomeView />}
         {activeTab === 'feed' && <SocialFeedView />}
         {activeTab === 'studio' && <StudioWorkspace />}
@@ -340,7 +388,7 @@ function AppShell() {
       {activeTab !== 'feed' && (
         <nav
           aria-label="Primary navigation"
-          className="fixed bottom-0 inset-x-0 z-40 h-16 bg-zinc-950/95 backdrop-blur-md border-t border-zinc-800/80"
+          className="fixed bottom-0 inset-x-0 z-40 h-16 w-full max-w-[100vw] bg-zinc-950/95 backdrop-blur-md border-t border-zinc-800/80"
         >
           <div className="max-w-xl mx-auto h-full grid grid-cols-6 items-center px-1">
             {/* 1. Home */}
@@ -424,6 +472,7 @@ function AppShell() {
       {showSearchModal && <SearchModal onClose={() => setShowSearchModal(false)} />}
       {showAiSearchModal && <AiSearchAssistantModal onClose={() => setShowAiSearchModal(false)} />}
       {showHelpSupportModal && <HelpSupportFullScreenPage onClose={() => setShowHelpSupportModal(false)} />}
+      {showAdminModal && <AdminPanelModal onClose={() => setShowAdminModal(false)} />}
       {isNotificationsPanelOpen && <NotificationsPanel onClose={closeNotificationsPanel} />}
       {authModalOpen && <AuthSetupCard mode="modal" onClose={closeAuthModal} />}
       <PublishModal />

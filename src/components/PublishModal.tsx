@@ -7,6 +7,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Cloud, Hash, Send, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { POPULAR_HASHTAGS } from '../utils/hashtagUtils';
+import { getCloudinaryVideoUrl } from '../utils/cloudinary';
 
 export function PublishModal() {
   const { publishDraft, closePublishModal, startBackgroundUpload, user, signInWithGoogle, authBusy } =
@@ -94,11 +95,16 @@ export function PublishModal() {
             <div className="w-24 h-36 rounded-xl overflow-hidden bg-zinc-950 border border-zinc-800 shrink-0">
               {publishDraft.videoBlobUrl ? (
                 <video
-                  src={publishDraft.videoBlobUrl || undefined}
+                  src={getCloudinaryVideoUrl(publishDraft.videoBlobUrl)}
+                  poster={publishDraft.mediaUrl && !publishDraft.mediaUrl.startsWith('data:video') ? publishDraft.mediaUrl : undefined}
                   muted
                   autoPlay
                   loop
                   playsInline
+                  {...{ 'webkit-playsinline': 'true' } as any}
+                  controls
+                  crossOrigin="anonymous"
+                  preload="metadata"
                   className="w-full h-full object-cover"
                   style={{ filter: publishDraft.filterCss }}
                 />

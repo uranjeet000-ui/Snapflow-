@@ -7,6 +7,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { Heart, Send, Trash2, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { CreatorAvatar } from './CreatorAvatar';
+import { getCloudinaryVideoUrl } from '../utils/cloudinary';
 
 export function StoryViewerModal() {
   const { stories, activeStoryViewerUserId, openStoryViewer, closeStoryViewer, currentCreator, deleteStory, openCreatorProfile, showToast } = useApp();
@@ -197,9 +198,15 @@ export function StoryViewerModal() {
         <div className="relative flex-1 flex items-center justify-center bg-black overflow-hidden">
           {isVideo ? (
             <video
-              src={activeStory.mediaUrl}
+              src={getCloudinaryVideoUrl(activeStory.mediaUrl)}
               autoPlay
               playsInline
+              {...{ 'webkit-playsinline': 'true' } as any}
+              muted
+              loop
+              controls
+              crossOrigin="anonymous"
+              preload="metadata"
               onEnded={handleNext}
               className="w-full h-full object-contain cursor-pointer"
             />

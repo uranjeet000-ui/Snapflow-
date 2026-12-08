@@ -28,6 +28,7 @@ export interface CreatorProfile {
   uid: string;
   displayName: string;
   handle: string;
+  email?: string;
   photoURL: string;
   bio: string;
   followersCount: number;
@@ -35,8 +36,22 @@ export interface CreatorProfile {
   postsCount: number;
   isPublic: boolean;
   isDemo?: boolean;
+  isBlocked?: boolean;
+  isOnline?: boolean;
+  lastLoginAtMs?: number;
   createdAtMs: number;
 }
+
+export interface ActivityLog {
+  id: string;
+  userId: string;
+  userName: string;
+  userEmail: string;
+  actionType: 'LOGIN' | 'LOGOUT' | 'POST_UPLOAD' | 'REEL_UPLOAD' | 'STORY_UPLOAD' | 'BLOCK' | 'UNBLOCK' | 'DELETE_CONTENT' | 'DELETE_USER';
+  details: string;
+  createdAtMs: number;
+}
+
 
 export interface FeedPost {
   id: string;

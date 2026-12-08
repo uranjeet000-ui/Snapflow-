@@ -20,9 +20,10 @@ import {
 import { db, handleFirestoreError, OperationType } from '../firebase';
 import { uploadToCloudinary } from '../utils/cloudinary';
 import { sanitizeHandle } from '../data/demoData';
-import type { ChatMessage, ChatThread, CreatorProfile, FeedPost, PostComment, PublishDraft, Story } from '../types';
+import type { ActivityLog, ChatMessage, ChatThread, CreatorProfile, FeedPost, PostComment, PublishDraft, Story } from '../types';
 import { compressImageDataUrl } from '../utils/studioArt';
 import { storeVideoBlob } from '../utils/videoStorage';
+import { uploadMediaToTelegram, syncUserToSupabase, syncPostToSupabase, syncStoryToSupabase, syncCommentToSupabase } from './supabaseService';
 
 function tsToMs(value: unknown): number {
   if (value instanceof Timestamp) return value.toMillis();
@@ -69,7 +70,7 @@ export async function ensureCreatorProfile(user: User): Promise<CreatorProfile> 
 
   if (existingSnap.exists()) {
     const d = existingSnap.data();
-    return {
+    const profile = {
       uid: user.uid,
       displayName: String(d.displayName || user.displayName || 'Creator'),
       handle: String(d.handle || sanitizeHandle(user.displayName || 'creator')),
@@ -81,6 +82,8 @@ export async function ensureCreatorProfile(user: User): Promise<CreatorProfile> 
       isPublic: true,
       createdAtMs: tsToMs(d.createdAt),
     };
+    void syncUserToSupabase(profile);
+    return profile;
   }
 
   const displayName = (user.displayName || 'SnapFlow Creator').trim().slice(0, 60);
@@ -108,7 +111,7 @@ export async function ensureCreatorProfile(user: User): Promise<CreatorProfile> 
     handleFirestoreError(error, OperationType.CREATE, `creators/${user.uid}`);
   }
 
-  return {
+  const newProfile = {
     uid: user.uid,
     displayName,
     handle: handleBase,
@@ -120,6 +123,8 @@ export async function ensureCreatorProfile(user: User): Promise<CreatorProfile> 
     isPublic: true,
     createdAtMs: Date.now(),
   };
+  void syncUserToSupabase(newProfile);
+  return newProfile;
 }
 
 export async function updateCreatorProfileInCloud(
@@ -186,19 +191,30 @@ export async function publishPostToCloud(
   if (videoBlobUrl) {
     try {
       await storeVideoBlob(postId, videoBlobUrl);
-      const uploadedVideo = await uploadToCloudinary(videoBlobUrl, (p) => {
-        onProgress?.(Math.round(p * 0.9));
-      });
-      if (uploadedVideo) {
-        videoBlobUrl = uploadedVideo;
-      }
     } catch {
       // fallback
     }
-  } else {
-    mediaUrl = await uploadOrCompressMedia(user.uid, postId, draft.mediaUrl, (p) => {
-      onProgress?.(Math.round(p * 0.9));
-    });
+  }
+
+  try {
+    const tgRes = await uploadMediaToTelegram(videoBlobUrl || mediaUrl, draft.mediaType, caption);
+    if (tgRes && tgRes.streamUrl) {
+      mediaUrl = tgRes.streamUrl;
+      if (videoBlobUrl) videoBlobUrl = tgRes.streamUrl;
+    }
+  } catch {
+    if (videoBlobUrl) {
+      try {
+        const uploadedVideo = await uploadToCloudinary(videoBlobUrl, (p) => {
+          onProgress?.(Math.round(p * 0.9));
+        });
+        if (uploadedVideo) videoBlobUrl = uploadedVideo;
+      } catch {}
+    } else {
+      mediaUrl = await uploadOrCompressMedia(user.uid, postId, draft.mediaUrl, (p) => {
+        onProgress?.(Math.round(p * 0.9));
+      });
+    }
   }
 
   onProgress?.(95);
@@ -249,7 +265,7 @@ export async function publishPostToCloud(
     handleFirestoreError(error, OperationType.WRITE, `posts/${postId}`);
   }
 
-  return {
+  const postResult: FeedPost = {
     id: postId,
     authorId: user.uid,
     authorName: creator.displayName,
@@ -257,7 +273,7 @@ export async function publishPostToCloud(
     authorPhotoURL: creator.photoURL,
     mediaType: draft.mediaType,
     mediaUrl,
-    videoBlobUrl: draft.videoBlobUrl,
+    videoBlobUrl,
     caption: safeCaption,
     editorSource: draft.editorSource,
     audioTitle: safeAudioTitle,
@@ -269,6 +285,9 @@ export async function publishPostToCloud(
     visibility: 'public',
     createdAtMs: Date.now(),
   };
+
+  void syncPostToSupabase(postResult);
+  return postResult;
 }
 
 export async function deletePostFromCloud(uid: string, postId: string): Promise<void> {
@@ -356,7 +375,7 @@ export async function addCommentInCloud(
     handleFirestoreError(error, OperationType.CREATE, `posts/${postId}/comments/${commentId}`);
   }
 
-  return {
+  const commentResult: PostComment = {
     id: commentId,
     postId,
     authorId: uid,
@@ -365,6 +384,9 @@ export async function addCommentInCloud(
     text: cleanText,
     createdAtMs: Date.now(),
   };
+
+  void syncCommentToSupabase(commentResult);
+  return commentResult;
 }
 
 export async function toggleFollowInCloud(
@@ -792,12 +814,19 @@ export async function publishStory(
   const storyId = generateId('story');
   let mediaUrl = mediaDataUrl;
   try {
-    const uploaded = await uploadToCloudinary(mediaDataUrl);
-    if (uploaded) mediaUrl = uploaded;
+    const tgRes = await uploadMediaToTelegram(mediaDataUrl, 'photo', 'Story');
+    if (tgRes && tgRes.streamUrl) {
+      mediaUrl = tgRes.streamUrl;
+    } else {
+      const uploaded = await uploadToCloudinary(mediaDataUrl);
+      if (uploaded) mediaUrl = uploaded;
+      else mediaUrl = await compressImageDataUrl(mediaDataUrl, 500000, 1080);
+    }
   } catch {
     mediaUrl = await compressImageDataUrl(mediaDataUrl, 500000, 1080);
   }
   const now = Date.now();
+  const expiresAtMs = now + 24 * 60 * 60 * 1000;
   const storyRef = doc(db, 'stories', storyId);
 
   try {
@@ -807,11 +836,21 @@ export async function publishStory(
       avatar: (avatar || '').slice(0, 2000),
       mediaUrl,
       createdAt: serverTimestamp(),
-      expiresAtMs: now + 24 * 60 * 60 * 1000,
+      expiresAtMs,
     });
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, `stories/${storyId}`);
   }
+
+  void syncStoryToSupabase({
+    id: storyId,
+    userId,
+    username,
+    avatar,
+    mediaUrl,
+    createdAtMs: now,
+    expiresAtMs,
+  });
 }
 
 export async function deleteStoryFromCloud(storyId: string): Promise<void> {
@@ -821,5 +860,87 @@ export async function deleteStoryFromCloud(storyId: string): Promise<void> {
     handleFirestoreError(error, OperationType.DELETE, `stories/${storyId}`);
   }
 }
+
+export async function logUserActivity(
+  userId: string,
+  userName: string,
+  userEmail: string,
+  actionType: ActivityLog['actionType'],
+  details: string
+): Promise<void> {
+  const logId = generateId('log');
+  const ref = doc(db, 'activity_logs', logId);
+  try {
+    await setDoc(ref, {
+      userId,
+      userName: userName.slice(0, 60),
+      userEmail: (userEmail || 'unknown').slice(0, 100),
+      actionType,
+      details: details.slice(0, 300),
+      createdAt: serverTimestamp(),
+    });
+  } catch (error) {
+    // Non-blocking log error
+    console.error('Failed to log activity:', error);
+  }
+}
+
+export function subscribeActivityLogs(onData: (logs: ActivityLog[]) => void): Unsubscribe {
+  const q = query(collection(db, 'activity_logs'), orderBy('createdAt', 'desc'), limit(150));
+  return onSnapshot(
+    q,
+    (snap) => {
+      const items: ActivityLog[] = snap.docs.map((docSnap) => {
+        const d = docSnap.data();
+        return {
+          id: docSnap.id,
+          userId: String(d.userId || ''),
+          userName: String(d.userName || 'User'),
+          userEmail: String(d.userEmail || ''),
+          actionType: (d.actionType || 'LOGIN') as ActivityLog['actionType'],
+          details: String(d.details || ''),
+          createdAtMs: tsToMs(d.createdAt),
+        };
+      });
+      onData(items);
+    },
+    (error) => {
+      handleFirestoreError(error, OperationType.LIST, 'activity_logs');
+    }
+  );
+}
+
+export async function setUserBlockedInCloud(userId: string, isBlocked: boolean): Promise<void> {
+  const ref = doc(db, 'creators', userId);
+  try {
+    await updateDoc(ref, {
+      isBlocked,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `creators/${userId}`);
+  }
+}
+
+export async function deleteUserAccountFromCloud(userId: string): Promise<void> {
+  const batch = writeBatch(db);
+  batch.delete(doc(db, 'creators', userId));
+  batch.delete(doc(db, 'users_private', userId));
+  try {
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `creators/${userId}`);
+  }
+}
+
+export async function deleteContentFromCloud(contentId: string, contentType: 'post' | 'story'): Promise<void> {
+  const path = contentType === 'post' ? `posts/${contentId}` : `stories/${contentId}`;
+  try {
+    await writeBatch(db).delete(doc(db, contentType === 'post' ? 'posts' : 'stories', contentId)).commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
 
 

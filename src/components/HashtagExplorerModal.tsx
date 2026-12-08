@@ -9,6 +9,7 @@ import { useApp } from '../context/AppContext';
 import { formatCompactCount } from '../data/demoData';
 import { UserAvatarButton } from './UserAvatarButton';
 import { HashtagCaption } from '../utils/hashtagUtils';
+import { getCloudinaryVideoUrl } from '../utils/cloudinary';
 
 export function HashtagExplorerModal() {
   const { activeHashtag, closeHashtagExplorer, posts, openPostInFeed, openCreatorProfile } = useApp();
@@ -72,11 +73,15 @@ export function HashtagExplorerModal() {
                   <div className="relative aspect-[9/16] max-h-64 bg-black overflow-hidden">
                     {post.mediaType === 'reel' ? (
                       <video
-                        src={post.videoBlobUrl || post.mediaUrl}
+                        src={getCloudinaryVideoUrl(post.videoBlobUrl || post.mediaUrl)}
                         poster={post.mediaUrl && !post.mediaUrl.startsWith('data:video') ? post.mediaUrl : undefined}
                         preload="metadata"
                         muted
                         playsInline
+                        {...{ 'webkit-playsinline': 'true' } as any}
+                        loop
+                        controls
+                        crossOrigin="anonymous"
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                         style={{ filter: post.filterCss }}
                       />

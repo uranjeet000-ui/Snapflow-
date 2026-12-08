@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { formatCompactCount } from '../data/demoData';
+import { getCloudinaryVideoUrl } from '../utils/cloudinary';
 import { CreatorAvatar } from './CreatorAvatar';
 import { UserAvatarButton } from './UserAvatarButton';
 import { StoriesBar } from './StoriesBar';
@@ -28,7 +29,7 @@ export function HomeView() {
   } = useApp();
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 pb-28 space-y-8">
+    <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 py-4 pb-28 space-y-8 overflow-x-hidden">
       {/* Instagram-like Horizontal Stories Bar at top of Home screen */}
       <StoriesBar />
 
@@ -46,19 +47,20 @@ export function HomeView() {
               key={post.id}
               className="group relative aspect-[9/16] rounded-2xl overflow-hidden bg-zinc-900 border border-zinc-800/80"
             >
-              <button
-                type="button"
+              <div
                 onClick={() => openPostInFeed(post.id)}
-                className="absolute inset-0 w-full h-full text-left cursor-pointer"
-                aria-label={`Open ${post.mediaType} by ${post.authorName}`}
+                className="absolute inset-0 w-full h-full text-left cursor-pointer z-0"
               >
                 {post.mediaType === 'reel' ? (
                   <video
-                    src={post.videoBlobUrl || post.mediaUrl}
+                    src={getCloudinaryVideoUrl(post.videoBlobUrl || post.mediaUrl)}
                     poster={post.mediaUrl && !post.mediaUrl.startsWith('data:video') ? post.mediaUrl : undefined}
                     preload="metadata"
                     muted
                     playsInline
+                    {...{ 'webkit-playsinline': 'true' } as any}
+                    loop
+                    crossOrigin="anonymous"
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                     style={{ filter: post.filterCss }}
                   />
@@ -71,9 +73,9 @@ export function HomeView() {
                     style={{ filter: post.filterCss }}
                   />
                 )}
-                <div className="absolute inset-x-0 bottom-0 h-36 bg-gradient-to-t from-black/90 via-black/45 to-transparent" />
-                <div className="absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-black/55 to-transparent" />
-              </button>
+                <div className="absolute inset-x-0 bottom-0 h-36 bg-gradient-to-t from-black/90 via-black/45 to-transparent pointer-events-none" />
+                <div className="absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-black/55 to-transparent pointer-events-none" />
+              </div>
 
               {/* Subtle Top Format Label (unboxed text, zero pills) */}
               <div className="pointer-events-none absolute top-3 left-3 right-3 flex items-center justify-between text-[11px] font-medium text-zinc-200 drop-shadow">

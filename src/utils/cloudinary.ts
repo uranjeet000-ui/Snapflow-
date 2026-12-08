@@ -9,6 +9,26 @@ export const CLOUDINARY_API_ENDPOINT = 'https://cloudinary.com';
 export const CLOUDINARY_UPLOAD_URL = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/upload`;
 export const CLOUDINARY_AUTO_UPLOAD_URL = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/auto/upload`;
 
+/**
+ * Ensures Cloudinary video URLs are formatted with .mp4 and H.264 codec for seamless Android Chrome playback.
+ */
+export function getCloudinaryVideoUrl(url: string): string {
+  if (!url || typeof url !== 'string') return url;
+  if (url.startsWith('data:') || url.startsWith('blob:')) return url;
+  if (url.includes('cloudinary.com') || url.includes('res.cloudinary.com')) {
+    if (url.includes('/upload/') && !url.includes('f_mp4')) {
+      // Insert f_mp4,vc_h264,q_auto transformation for Android Chrome & mobile PWA compatibility
+      url = url.replace('/upload/', '/upload/f_mp4,vc_h264,q_auto/');
+    }
+  }
+  if (url.startsWith('http://')) {
+    url = url.replace('http://', 'https://');
+  } else if (url.startsWith('//')) {
+    url = 'https:' + url;
+  }
+  return url;
+}
+
 export async function uploadToCloudinary(
   input: File | Blob | string,
   onProgress?: (percent: number) => void
@@ -28,11 +48,12 @@ export async function uploadToCloudinary(
     }
   }
 
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     const formData = new FormData();
     formData.append('file', input);
     formData.append('upload_preset', CLOUDINARY_UPLOAD_PRESET);
+    formData.append('resource_type', 'auto'); // Required for MP3 audio, videos, images
 
     xhr.open('POST', CLOUDINARY_AUTO_UPLOAD_URL, true);
 
@@ -52,15 +73,21 @@ export async function uploadToCloudinary(
             resolve(data.secure_url);
             return;
           }
-        } catch {
-          // parse error
+        } catch (err) {
+          console.error('Cloudinary response parse error:', err);
         }
       }
-      fallbackToDataUrl(input, onProgress, resolve);
+      try {
+        const errData = JSON.parse(xhr.responseText);
+        const errMsg = errData?.error?.message || `Cloudinary upload failed with status ${xhr.status}`;
+        reject(new Error(errMsg));
+      } catch {
+        fallbackToDataUrl(input, onProgress, resolve, reject);
+      }
     };
 
     xhr.onerror = () => {
-      fallbackToDataUrl(input, onProgress, resolve);
+      reject(new Error('Network error during upload. Please check your internet connection.'));
     };
 
     xhr.send(formData);
@@ -70,7 +97,8 @@ export async function uploadToCloudinary(
 function fallbackToDataUrl(
   input: File | Blob | string,
   onProgress: ((percent: number) => void) | undefined,
-  resolve: (val: string) => void
+  resolve: (val: string) => void,
+  reject: (err: Error) => void
 ) {
   if (input instanceof File || input instanceof Blob) {
     const reader = new FileReader();
@@ -78,10 +106,11 @@ function fallbackToDataUrl(
       onProgress?.(100);
       resolve(String(reader.result || ''));
     };
-    reader.onerror = () => resolve('');
+    reader.onerror = () => reject(new Error('Failed to read local file for upload.'));
     reader.readAsDataURL(input);
   } else {
     onProgress?.(100);
     resolve(typeof input === 'string' ? input : '');
   }
 }
+

@@ -24,6 +24,7 @@ import { useApp } from '../context/AppContext';
 import { formatCompactCount } from '../data/demoData';
 import type { MediaType } from '../types';
 import { cropAndCompressAvatar } from '../utils/studioArt';
+import { getCloudinaryVideoUrl } from '../utils/cloudinary';
 import { AuthSetupCard } from './AuthSetupModal';
 import { CreatorAvatar } from './CreatorAvatar';
 import { UserAvatarButton } from './UserAvatarButton';
@@ -788,11 +789,15 @@ export function CreatorProfileView() {
               >
                 {post.mediaType === 'reel' ? (
                   <video
-                    src={post.videoBlobUrl || post.mediaUrl}
+                    src={getCloudinaryVideoUrl(post.videoBlobUrl || post.mediaUrl)}
                     poster={post.mediaUrl && !post.mediaUrl.startsWith('data:video') ? post.mediaUrl : undefined}
                     preload="metadata"
                     muted
                     playsInline
+                    {...{ 'webkit-playsinline': 'true' } as any}
+                    loop
+                    controls
+                    crossOrigin="anonymous"
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                     style={{ filter: post.filterCss }}
                   />

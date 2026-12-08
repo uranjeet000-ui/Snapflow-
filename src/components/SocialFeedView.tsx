@@ -19,6 +19,7 @@ import { useApp } from '../context/AppContext';
 import { formatCompactCount } from '../data/demoData';
 import type { FeedPost } from '../types';
 import { reelAudioEngine } from '../utils/reelAudio';
+import { getCloudinaryVideoUrl } from '../utils/cloudinary';
 import { CommentsDrawer } from './CommentsDrawer';
 import { HashtagCaption } from '../utils/hashtagUtils';
 import { getVideoBlobUrl } from '../utils/videoStorage';
@@ -63,7 +64,6 @@ function ReelCard({
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [resolvedVideoUrl, setResolvedVideoUrl] = useState<string | null>(post.videoBlobUrl || null);
   const [isPaused, setIsPaused] = useState(false);
-  const [isMuted, setIsMuted] = useState(false);
   const [heartBurst, setHeartBurst] = useState(false);
   const [isCaptionExpanded, setIsCaptionExpanded] = useState(false);
   const [videoError, setVideoError] = useState(false);
@@ -95,19 +95,20 @@ function ReelCard({
   useEffect(() => {
     const vid = videoRef.current;
     if (vid) {
-      vid.muted = isMuted;
+      vid.muted = false;
       if (isActive && !isPaused) {
         void vid.play().catch(() => {});
       } else {
         vid.pause();
       }
-      return;
     }
 
     if (isActive && !isPaused) {
-      reelAudioEngine.playMood(post.audioMood, isMuted);
+      reelAudioEngine.playMood(post.audioMood, false);
+    } else {
+      reelAudioEngine.stop();
     }
-  }, [isActive, isPaused, isMuted, post.audioMood]);
+  }, [isActive, isPaused, post.audioMood]);
 
   const motionClass =
     post.motionPreset === 'zoom-in'
@@ -118,7 +119,8 @@ function ReelCard({
           ? 'animate-reel-cinematic'
           : '';
 
-  const handleStageTap = () => {
+  const handleStageTap = (e: React.MouseEvent | React.TouchEvent) => {
+    e.stopPropagation();
     const now = Date.now();
     if (now - lastTapRef.current < 280) {
       if (!isLiked) {
@@ -152,14 +154,15 @@ function ReelCard({
     }
   };
 
-  const videoSource =
+  const videoSource = getCloudinaryVideoUrl(
     resolvedVideoUrl ||
-    post.videoBlobUrl ||
-    (post.mediaUrl.startsWith('data:video') || post.mediaUrl.startsWith('blob:') || post.mediaUrl.endsWith('.mp4')
-      ? post.mediaUrl
-      : videoError
-        ? 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4'
-        : post.mediaUrl);
+      post.videoBlobUrl ||
+      (post.mediaUrl.startsWith('data:video') || post.mediaUrl.startsWith('blob:') || post.mediaUrl.endsWith('.mp4')
+        ? post.mediaUrl
+        : videoError
+          ? 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4'
+          : post.mediaUrl)
+  );
 
   return (
     <article className="relative w-full h-full bg-black overflow-hidden select-none">
@@ -169,6 +172,7 @@ function ReelCard({
         tabIndex={0}
         aria-label={isPaused ? 'Resume playback' : 'Pause playback'}
         onClick={handleStageTap}
+        onTouchEnd={handleStageTap}
         onKeyDown={(e) => {
           if (e.key === ' ' || e.key === 'Enter') {
             e.preventDefault();
@@ -184,7 +188,9 @@ function ReelCard({
             poster={post.mediaUrl && !post.mediaUrl.startsWith('data:video') ? post.mediaUrl : undefined}
             loop
             playsInline
-            muted={isMuted}
+            {...{ 'webkit-playsinline': 'true' } as any}
+            crossOrigin="anonymous"
+            muted={false}
             onError={() => setVideoError(true)}
             preload={isActive || idx === activeIndex + 1 ? 'auto' : 'metadata'}
             className="w-full h-full object-contain bg-black"
@@ -202,20 +208,7 @@ function ReelCard({
           />
         )}
 
-        {/* Mute / Unmute Toggle Button for Reels */}
-        {post.mediaType === 'reel' && (
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              setIsMuted((prev) => !prev);
-            }}
-            aria-label={isMuted ? 'Unmute video' : 'Mute video'}
-            className="absolute top-20 right-4 z-30 w-10 h-10 rounded-full bg-black/60 backdrop-blur-md flex items-center justify-center text-white hover:bg-black/80 transition-colors cursor-pointer border border-white/20 shadow-lg"
-          >
-            {isMuted ? <VolumeX className="w-5 h-5" /> : <Volume2 className="w-5 h-5" />}
-          </button>
-        )}
+
 
         {/* Contrast Scrim at Bottom */}
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-48 bg-gradient-to-t from-black/80 via-black/40 to-transparent" />

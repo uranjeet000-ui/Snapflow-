@@ -8,6 +8,7 @@ import {
   STUDIO_ARTWORKS,
   type ArtworkKey,
 } from '../../utils/studioArt';
+import { getCloudinaryVideoUrl } from '../../utils/cloudinary';
 
 const AUDIO_TRACKS: { mood: AudioMood; title: string }[] = [
   { mood: 'lofi', title: 'Jaipur Dusk · Lo-Fi Sketch' },
@@ -210,9 +211,13 @@ export function VideoEditor() {
           {uploadedVideoUrl ? (
             <video
               ref={videoRef}
-              src={uploadedVideoUrl || undefined}
+              src={getCloudinaryVideoUrl(uploadedVideoUrl)}
               loop
               playsInline
+              {...{ 'webkit-playsinline': 'true' } as any}
+              controls
+              crossOrigin="anonymous"
+              preload="metadata"
               muted={isMuted}
               className="w-full h-full object-cover"
               style={{ filter: activeGrade.css }}

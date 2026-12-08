@@ -182,27 +182,28 @@ export function MessagesView() {
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {filteredCreators.map((c) => (
-                <button
+                <div
                   key={c.uid}
-                  type="button"
                   onClick={() => openChatWithUser(c.uid)}
                   className="flex items-center justify-between gap-4 p-3.5 bg-zinc-900/80 border border-zinc-800 hover:border-amber-500/50 rounded-xl text-left transition-colors cursor-pointer"
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <UserAvatarButton userId={c.uid} name={c.displayName} photoURL={c.photoURL} size="sm" />
-                    <button
-                      type="button"
-                      onClick={() => openCreatorProfile(c.uid)}
+                    <div
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        openCreatorProfile(c.uid);
+                      }}
                       className="min-w-0 text-left group cursor-pointer"
                     >
                       <p className="text-sm font-bold text-zinc-100 group-hover:text-amber-300 truncate">{c.displayName}</p>
                       <p className="text-xs text-amber-400 font-mono truncate">@{c.handle}</p>
-                    </button>
+                    </div>
                   </div>
                   <span className="px-3 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-400 text-xs font-semibold whitespace-nowrap">
                     Message
                   </span>
-                </button>
+                </div>
               ))}
             </div>
           )}
@@ -228,16 +229,14 @@ export function MessagesView() {
                 };
 
                 return (
-                  <button
+                  <div
                     key={chat.id}
-                    type="button"
                     onClick={() => openChatWithUser(partner.uid)}
                     className="w-full flex items-center justify-between gap-4 p-4 bg-zinc-900/80 border border-zinc-800 hover:border-amber-500/50 rounded-2xl text-left transition-colors cursor-pointer group"
                   >
                     <div className="flex items-center gap-3.5 min-w-0">
                       <UserAvatarButton userId={partner.uid} name={partner.displayName} photoURL={partner.photoURL} size="md" />
-                      <button
-                        type="button"
+                      <div
                         onClick={(e) => {
                           e.stopPropagation();
                           openCreatorProfile(partner.uid);
@@ -253,14 +252,14 @@ export function MessagesView() {
                         <p className="text-xs text-zinc-400 truncate mt-0.5">
                           {chat.lastMessage || 'Started conversation'}
                         </p>
-                      </button>
+                      </div>
                     </div>
                     {chat.lastMessageAtMs && (
                       <span className="text-[11px] font-mono text-zinc-500 shrink-0">
                         {new Date(chat.lastMessageAtMs).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                       </span>
                     )}
-                  </button>
+                  </div>
                 );
               })}
             </div>
