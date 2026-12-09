@@ -43,7 +43,7 @@ export function CreatorProfileView() {
     openChatWithUser,
     openCreatorProfile,
     openStoryViewer,
-    postNewStory,
+    openStoryEditor,
     stories,
     setActiveTab,
     user,
@@ -121,10 +121,9 @@ export function CreatorProfileView() {
     if (!file) return;
     if (file.type.startsWith('image/') || file.type.startsWith('video/')) {
       const reader = new FileReader();
-      reader.onload = async () => {
+      reader.onload = () => {
         if (typeof reader.result === 'string') {
-          await postNewStory(reader.result);
-          showToast('Story published successfully!');
+          openStoryEditor(reader.result);
         }
       };
       reader.readAsDataURL(file);

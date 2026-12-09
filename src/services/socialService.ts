@@ -809,7 +809,10 @@ export async function publishStory(
   userId: string,
   username: string,
   avatar: string,
-  mediaDataUrl: string
+  mediaDataUrl: string,
+  audioTitle?: string,
+  audioUrl?: string,
+  filterCss?: string
 ): Promise<void> {
   const storyId = generateId('story');
   let mediaUrl = mediaDataUrl;
@@ -835,6 +838,9 @@ export async function publishStory(
       username: username.slice(0, 32),
       avatar: (avatar || '').slice(0, 2000),
       mediaUrl,
+      audioTitle: (audioTitle || 'Original Story Audio').slice(0, 80),
+      audioUrl: (audioUrl || '').slice(0, 1000),
+      filterCss: (filterCss || 'none').slice(0, 160),
       createdAt: serverTimestamp(),
       expiresAtMs,
     });
@@ -848,6 +854,9 @@ export async function publishStory(
     username,
     avatar,
     mediaUrl,
+    audioTitle,
+    audioUrl,
+    filterCss,
     createdAtMs: now,
     expiresAtMs,
   });

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Download, Send, Upload } from 'lucide-react';
+import { Download, Music, Send, Upload } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { AudiusMusicModal } from './AudiusMusicModal';
 import {
   renderStudioArtwork,
   STUDIO_ARTWORKS,
@@ -30,6 +31,8 @@ export function PosterMaker() {
   const [subheadline, setSubheadline] = useState('An intimate evening of indie folk & original stories');
   const [footerLine, setFooterLine] = useState('SATURDAY 14 DEC · 7:30 PM · BANDRA STUDIO');
   const [accentHex, setAccentHex] = useState('#f59e0b');
+  const [audiusSong, setAudiusSong] = useState<{ title: string; streamUrl: string } | null>(null);
+  const [musicModalOpen, setMusicModalOpen] = useState(false);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -183,10 +186,11 @@ export function PosterMaker() {
       mediaUrl: url,
       editorSource: 'poster',
       defaultCaption: `${headline} — ${footerLine}`,
-      audioTitle: 'Warm Strings · Indie Loop',
+      audioTitle: audiusSong ? audiusSong.title : 'Warm Strings · Indie Loop',
       audioMood: 'indie',
       motionPreset: 'none',
       filterCss: 'none',
+      audioUrl: audiusSong ? audiusSong.streamUrl : undefined,
     });
   };
 
@@ -332,6 +336,21 @@ export function PosterMaker() {
           </div>
         </div>
 
+        <div className="space-y-2">
+          <span className="block text-xs font-medium text-zinc-300">Add Music (Audius API)</span>
+          <button
+            type="button"
+            onClick={() => setMusicModalOpen(true)}
+            className="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 hover:border-amber-500 text-zinc-100 text-xs font-semibold flex items-center justify-between transition-colors cursor-pointer"
+          >
+            <span className="flex items-center gap-2 truncate">
+              <Music className="w-4 h-4 text-amber-400 shrink-0" />
+              <span className="truncate">{audiusSong ? audiusSong.title : 'Browse Audius Music Library'}</span>
+            </span>
+            <span className="text-amber-400 shrink-0">Add Music →</span>
+          </button>
+        </div>
+
         {/* Export / Save Section with "Post to App Feed" */}
         <div className="pt-4 border-t border-zinc-800/80 space-y-2.5">
           <button
@@ -352,6 +371,14 @@ export function PosterMaker() {
           </button>
         </div>
       </div>
+
+      <AudiusMusicModal
+        isOpen={musicModalOpen}
+        onClose={() => setMusicModalOpen(false)}
+        onSelectSong={(title, streamUrl) => {
+          setAudiusSong({ title, streamUrl });
+        }}
+      />
     </div>
   );
 }

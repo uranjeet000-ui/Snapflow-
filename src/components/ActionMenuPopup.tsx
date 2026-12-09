@@ -9,7 +9,7 @@ import { useApp } from '../context/AppContext';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 
 export function ActionMenuPopup({ onClose }: { onClose: () => void }) {
-  const { setActiveTab, openPublishModal, postNewStory, showToast, openLiveModal } = useApp();
+  const { setActiveTab, openPublishModal, openStoryEditor, showToast, openLiveModal } = useApp();
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
   const [viewMode, setViewMode] = useState<'main' | 'directUpload'>('main');
   const [showIOSGuide, setShowIOSGuide] = useState(false);
@@ -166,10 +166,9 @@ export function ActionMenuPopup({ onClose }: { onClose: () => void }) {
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
-    reader.onload = async () => {
+    reader.onload = () => {
       if (typeof reader.result === 'string') {
-        await postNewStory(reader.result);
-        showToast('Story published successfully!');
+        openStoryEditor(reader.result);
       }
     };
     reader.readAsDataURL(file);

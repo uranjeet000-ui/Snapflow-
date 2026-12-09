@@ -9,7 +9,7 @@ import { useApp } from '../context/AppContext';
 import { CreatorAvatar } from './CreatorAvatar';
 
 export function StoriesBar() {
-  const { currentCreator, allCreators, stories, openStoryViewer, postNewStory, openCreatorProfile } = useApp();
+  const { currentCreator, allCreators, stories, openStoryViewer, openStoryEditor, openCreatorProfile } = useApp();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   // Group stories by userId and check which users have active unexpired stories
@@ -31,9 +31,9 @@ export function StoriesBar() {
 
     if (file.type.startsWith('image/') || file.type.startsWith('video/')) {
       const reader = new FileReader();
-      reader.onload = async () => {
+      reader.onload = () => {
         if (typeof reader.result === 'string') {
-          await postNewStory(reader.result);
+          openStoryEditor(reader.result);
         }
       };
       reader.readAsDataURL(file);

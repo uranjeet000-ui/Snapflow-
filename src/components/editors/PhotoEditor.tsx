@@ -1,6 +1,7 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { Download, RotateCcw, Send, Upload } from 'lucide-react';
+import { Download, Music, RotateCcw, Send, Upload } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { AudiusMusicModal } from './AudiusMusicModal';
 import {
   renderStudioArtwork,
   STUDIO_ARTWORKS,
@@ -39,6 +40,8 @@ export function PhotoEditor() {
   const [warmth, setWarmth] = useState(18);
   const [vignette, setVignette] = useState(28);
   const [stampText, setStampText] = useState('');
+  const [audiusSong, setAudiusSong] = useState<{ title: string; streamUrl: string } | null>(null);
+  const [musicModalOpen, setMusicModalOpen] = useState(false);
 
   const sourceUrl = useMemo(() => {
     if (customImageUrl) return customImageUrl;
@@ -148,10 +151,11 @@ export function PhotoEditor() {
       defaultCaption: stampText.trim()
         ? `${stampText.trim()} — edited in SnapFlow Photo Editor.`
         : 'Fresh color grade from SnapFlow Photo Editor.',
-      audioTitle: 'Original Silence',
+      audioTitle: audiusSong ? audiusSong.title : 'Original Silence',
       audioMood: 'none',
       motionPreset: 'none',
       filterCss: 'none',
+      audioUrl: audiusSong ? audiusSong.streamUrl : undefined,
     });
   };
 
@@ -299,6 +303,21 @@ export function PhotoEditor() {
           />
         </div>
 
+        <div className="space-y-2">
+          <span className="block text-xs font-medium text-zinc-300">Add Music (Audius API)</span>
+          <button
+            type="button"
+            onClick={() => setMusicModalOpen(true)}
+            className="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 hover:border-amber-500 text-zinc-100 text-xs font-semibold flex items-center justify-between transition-colors cursor-pointer"
+          >
+            <span className="flex items-center gap-2 truncate">
+              <Music className="w-4 h-4 text-amber-400 shrink-0" />
+              <span className="truncate">{audiusSong ? audiusSong.title : 'Browse Audius Music Library'}</span>
+            </span>
+            <span className="text-amber-400 shrink-0">Add Music →</span>
+          </button>
+        </div>
+
         {/* Export / Save Section with "Post to App Feed" */}
         <div className="pt-4 border-t border-zinc-800/80 space-y-2.5">
           <button
@@ -319,6 +338,14 @@ export function PhotoEditor() {
           </button>
         </div>
       </div>
+
+      <AudiusMusicModal
+        isOpen={musicModalOpen}
+        onClose={() => setMusicModalOpen(false)}
+        onSelectSong={(title, streamUrl) => {
+          setAudiusSong({ title, streamUrl });
+        }}
+      />
     </div>
   );
 }

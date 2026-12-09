@@ -68,6 +68,7 @@ export interface FeedPost {
   audioMood: AudioMood;
   motionPreset: MotionPreset;
   filterCss: string;
+  audioUrl?: string;
   likesCount: number;
   commentsCount: number;
   visibility: 'public';
@@ -96,6 +97,7 @@ export interface PublishDraft {
   audioMood: AudioMood;
   motionPreset: MotionPreset;
   filterCss: string;
+  audioUrl?: string;
 }
 
 export interface Story {
@@ -104,6 +106,9 @@ export interface Story {
   username: string;
   avatar: string;
   mediaUrl: string;
+  audioTitle?: string;
+  audioUrl?: string;
+  filterCss?: string;
   createdAtMs: number;
   expiresAtMs: number;
 }

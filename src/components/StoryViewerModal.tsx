@@ -3,8 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect, useMemo } from 'react';
-import { Heart, Send, Trash2, X } from 'lucide-react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { Heart, Music, Send, Trash2, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { CreatorAvatar } from './CreatorAvatar';
 import { getCloudinaryVideoUrl } from '../utils/cloudinary';
@@ -35,6 +35,29 @@ export function StoryViewerModal() {
   const activeStory = userStories[currentIndex] || userStories[0];
   const isOwnStory = activeStory ? activeStory.userId === currentCreator?.uid : false;
   const isVideo = activeStory?.mediaUrl && (activeStory.mediaUrl.startsWith('data:video') || activeStory.mediaUrl.includes('.mp4') || activeStory.mediaUrl.includes('video'));
+
+  const storyAudioRef = useRef<HTMLAudioElement | null>(null);
+
+  useEffect(() => {
+    if (activeStory?.audioUrl) {
+      if (storyAudioRef.current) {
+        storyAudioRef.current.pause();
+        storyAudioRef.current = null;
+      }
+      const audio = new Audio(activeStory.audioUrl);
+      audio.loop = true;
+      audio.crossOrigin = 'anonymous';
+      audio.muted = isMuted;
+      void audio.play().catch(() => {});
+      storyAudioRef.current = audio;
+    }
+    return () => {
+      if (storyAudioRef.current) {
+        storyAudioRef.current.pause();
+        storyAudioRef.current = null;
+      }
+    };
+  }, [activeStory?.id, isMuted]);
 
   // Reset progress and liked state when story or user changes
   useEffect(() => {
@@ -165,6 +188,13 @@ export function StoryViewerModal() {
                 </p>
               </div>
             </button>
+
+            {activeStory.audioTitle && (
+              <div className="hidden sm:flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/60 backdrop-blur-md border border-white/20 text-xs font-medium text-white max-w-[200px] truncate shadow">
+                <Music className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                <span className="truncate">{activeStory.audioTitle}</span>
+              </div>
+            )}
 
             <div className="flex items-center gap-2">
               {isOwnStory && (

@@ -9,6 +9,7 @@ import {
   type ArtworkKey,
 } from '../../utils/studioArt';
 import { getCloudinaryVideoUrl } from '../../utils/cloudinary';
+import { AudiusMusicModal } from './AudiusMusicModal';
 
 const AUDIO_TRACKS: { mood: AudioMood; title: string }[] = [
   { mood: 'lofi', title: 'Jaipur Dusk · Lo-Fi Sketch' },
@@ -47,6 +48,8 @@ export function VideoEditor() {
   const [durationSec, setDurationSec] = useState(15);
   const [isPlaying, setIsPlaying] = useState(true);
   const [isMuted, setIsMuted] = useState(true);
+  const [audiusSong, setAudiusSong] = useState<{ title: string; streamUrl: string } | null>(null);
+  const [musicModalOpen, setMusicModalOpen] = useState(false);
 
   const activeGrade = VIDEO_GRADES.find((g) => g.id === gradeId) || VIDEO_GRADES[0];
   const activeTrack = AUDIO_TRACKS.find((t) => t.mood === audioMood) || AUDIO_TRACKS[0];
@@ -187,10 +190,11 @@ export function VideoEditor() {
       defaultCaption: overlayHeadline.trim()
         ? `${overlayHeadline.trim()} — ${durationSec}s reel crafted in SnapFlow Video Editor.`
         : `${durationSec}s vertical reel crafted in SnapFlow Video Editor.`,
-      audioTitle: uploadedVideoUrl ? 'Original Clip Audio' : activeTrack.title,
-      audioMood: uploadedVideoUrl ? 'none' : audioMood,
+      audioTitle: audiusSong ? audiusSong.title : (uploadedVideoUrl ? 'Original Clip Audio' : activeTrack.title),
+      audioMood: audiusSong ? 'none' : audioMood,
       motionPreset: uploadedVideoUrl ? 'none' : motionPreset,
       filterCss: activeGrade.css,
+      audioUrl: audiusSong ? audiusSong.streamUrl : undefined,
     });
   };
 
@@ -349,6 +353,21 @@ export function VideoEditor() {
         </div>
 
         <div className="space-y-2">
+          <span className="block text-xs font-medium text-zinc-300">Add Music (Audius API)</span>
+          <button
+            type="button"
+            onClick={() => setMusicModalOpen(true)}
+            className="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 hover:border-amber-500 text-zinc-100 text-xs font-semibold flex items-center justify-between transition-colors cursor-pointer"
+          >
+            <span className="flex items-center gap-2 truncate">
+              <Music className="w-4 h-4 text-amber-400 shrink-0" />
+              <span className="truncate">{audiusSong ? audiusSong.title : 'Browse Audius Music Library'}</span>
+            </span>
+            <span className="text-amber-400 shrink-0">Add Music →</span>
+          </button>
+        </div>
+
+        <div className="space-y-2">
           <span className="block text-xs font-medium text-zinc-300">Soundtrack Mood</span>
           <div className="space-y-1.5">
             {AUDIO_TRACKS.map((track) => (
@@ -424,6 +443,15 @@ export function VideoEditor() {
           </button>
         </div>
       </div>
+
+      <AudiusMusicModal
+        isOpen={musicModalOpen}
+        onClose={() => setMusicModalOpen(false)}
+        onSelectSong={(title, streamUrl) => {
+          setAudiusSong({ title, streamUrl });
+          setAudioMood('none');
+        }}
+      />
     </div>
   );
 }

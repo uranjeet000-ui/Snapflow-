@@ -178,6 +178,15 @@ interface AppContextValue {
   closeStoryViewer: () => void;
   postNewStory: (mediaDataUrl: string) => Promise<void>;
   deleteStory: (storyId: string) => Promise<void>;
+  draftStoryMediaUrl: string | null;
+  openStoryEditor: (mediaDataUrl: string) => void;
+  closeStoryEditor: () => void;
+  postNewStoryWithEdits: (
+    mediaDataUrl: string,
+    audioTitle: string,
+    audioUrl?: string,
+    filterCss?: string
+  ) => Promise<void>;
 
   // Notifications
   notifications: AppNotification[];
@@ -1233,11 +1242,44 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setActiveStoryViewerUserId(null);
   }, []);
 
+  const [draftStoryMediaUrl, setDraftStoryMediaUrl] = useState<string | null>(null);
+
+  const openStoryEditor = useCallback((mediaDataUrl: string) => {
+    setDraftStoryMediaUrl(mediaDataUrl);
+  }, []);
+
+  const closeStoryEditor = useCallback(() => {
+    setDraftStoryMediaUrl(null);
+  }, []);
+
   const postNewStory = useCallback(
     async (mediaDataUrl: string) => {
       const myUid = user?.uid || currentCreator.uid;
       await publishStory(myUid, currentCreator.displayName, currentCreator.photoURL, mediaDataUrl);
       showToast('Your 24-hour story has been published!');
+    },
+    [user?.uid, currentCreator, showToast]
+  );
+
+  const postNewStoryWithEdits = useCallback(
+    async (
+      mediaDataUrl: string,
+      audioTitle: string,
+      audioUrl?: string,
+      filterCss?: string
+    ) => {
+      const myUid = user?.uid || currentCreator.uid;
+      await publishStory(
+        myUid,
+        currentCreator.displayName,
+        currentCreator.photoURL,
+        mediaDataUrl,
+        audioTitle,
+        audioUrl,
+        filterCss
+      );
+      setDraftStoryMediaUrl(null);
+      showToast('Your 24-hour story with music has been published!');
     },
     [user?.uid, currentCreator, showToast]
   );
@@ -1316,6 +1358,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     closeStoryViewer,
     postNewStory,
     deleteStory,
+    draftStoryMediaUrl,
+    openStoryEditor,
+    closeStoryEditor,
+    postNewStoryWithEdits,
     notifications,
     unreadNotificationsCount,
     isNotificationsPanelOpen,

@@ -9,6 +9,7 @@ import {
   Bookmark,
   Heart,
   MessageCircle,
+  Music,
   Play,
   Share2,
   Trash2,
@@ -92,7 +93,9 @@ function ReelCard({
     }
   }, [isActive]);
 
-  // Sync HTML5 video playback + Web Audio ambient loop
+  const audioElRef = useRef<HTMLAudioElement | null>(null);
+
+  // Sync HTML5 video playback + Web Audio ambient loop or Audius stream
   useEffect(() => {
     const vid = videoRef.current;
     if (vid) {
@@ -104,12 +107,34 @@ function ReelCard({
       }
     }
 
-    if (isActive && !isPaused) {
-      reelAudioEngine.playMood(post.audioMood, isMuted);
+    if (post.audioUrl) {
+      if (!audioElRef.current) {
+        const audio = new Audio(post.audioUrl);
+        audio.loop = true;
+        audio.crossOrigin = 'anonymous';
+        audioElRef.current = audio;
+      }
+      audioElRef.current.muted = isMuted;
+      if (isActive && !isPaused) {
+        void audioElRef.current.play().catch(() => {});
+      } else {
+        audioElRef.current.pause();
+      }
     } else {
-      reelAudioEngine.stop();
+      if (isActive && !isPaused) {
+        reelAudioEngine.playMood(post.audioMood, isMuted);
+      } else {
+        reelAudioEngine.stop();
+      }
     }
-  }, [isActive, isPaused, post.audioMood, isMuted]);
+
+    return () => {
+      if (audioElRef.current) {
+        audioElRef.current.pause();
+        audioElRef.current = null;
+      }
+    };
+  }, [isActive, isPaused, post.audioUrl, post.audioMood, isMuted]);
 
   const motionClass =
     post.motionPreset === 'zoom-in'
@@ -167,6 +192,14 @@ function ReelCard({
 
   return (
     <article className="relative w-full h-full bg-black overflow-hidden select-none">
+      {/* Song / Audio Badge */}
+      {post.audioTitle && (
+        <div className="absolute top-4 left-4 z-20 flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-black/60 backdrop-blur-md border border-white/20 text-xs font-medium text-white max-w-[260px] truncate shadow-lg">
+          <Music className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+          <span className="truncate">{post.audioTitle}</span>
+        </div>
+      )}
+
       {/* Media Surface with object-contain and black background */}
       <div
         role="button"

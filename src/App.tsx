@@ -20,6 +20,7 @@ import { NotificationsPanel } from './components/NotificationsPanel';
 import { OfflineIndicator } from './components/PWAInstallButton';
 import { PublishModal } from './components/PublishModal';
 import { StoryViewerModal } from './components/StoryViewerModal';
+import { StoryEditorModal } from './components/editors/StoryEditorModal';
 import { SocialFeedView } from './components/SocialFeedView';
 import { HashtagExplorerModal } from './components/HashtagExplorerModal';
 import { SplashScreen3D } from './components/SplashScreen3D';
@@ -155,6 +156,9 @@ function AppShell() {
     closeLanguageModal,
     language,
     t,
+    draftStoryMediaUrl,
+    closeStoryEditor,
+    postNewStoryWithEdits,
   } = useApp();
 
   const [showSplash, setShowSplash] = useState(true);
@@ -512,6 +516,13 @@ function AppShell() {
       <PublishModal />
       <HashtagExplorerModal />
       <StoryViewerModal />
+      {draftStoryMediaUrl && (
+        <StoryEditorModal
+          mediaUrl={draftStoryMediaUrl}
+          onClose={closeStoryEditor}
+          onPublish={postNewStoryWithEdits}
+        />
+      )}
       <OfflineIndicator />
 
       {/* Quiet Toast Feedback */}
