@@ -23,10 +23,10 @@ async function startServer() {
     },
   });
 
-  // API endpoint for Gemini with Google Search Grounding using gemini-4-hydrogen
+  // API endpoint for Gemini with Google Search Grounding using gemini-2.5-flash
   app.post('/api/gemini/research', async (req, res) => {
     try {
-      const { prompt, model = 'gemini-4-hydrogen' } = req.body;
+      const { prompt, model = 'gemini-2.5-flash' } = req.body;
       if (!prompt || typeof prompt !== 'string') {
         return res.status(400).json({ error: 'Prompt is required and must be a string' });
       }

@@ -48,7 +48,7 @@ export function VideoEditor() {
   const [durationSec, setDurationSec] = useState(15);
   const [isPlaying, setIsPlaying] = useState(true);
   const [isMuted, setIsMuted] = useState(true);
-  const [audiusSong, setAudiusSong] = useState<{ title: string; streamUrl: string } | null>(null);
+  const [audiusSong, setAudiusSong] = useState<{ title: string; artist: string; streamUrl: string } | null>(null);
   const [musicModalOpen, setMusicModalOpen] = useState(false);
 
   const activeGrade = VIDEO_GRADES.find((g) => g.id === gradeId) || VIDEO_GRADES[0];
@@ -447,8 +447,8 @@ export function VideoEditor() {
       <AudiusMusicModal
         isOpen={musicModalOpen}
         onClose={() => setMusicModalOpen(false)}
-        onSelectSong={(title, streamUrl) => {
-          setAudiusSong({ title, streamUrl });
+        onSelectSong={(title, artist, streamUrl) => {
+          setAudiusSong({ title, artist, streamUrl });
           setAudioMood('none');
         }}
       />

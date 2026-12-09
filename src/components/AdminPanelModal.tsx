@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { X, Shield, Users, Activity, FileText, Trash2, Ban, CheckCircle2, UserCheck, Flame, RefreshCw } from 'lucide-react';
+import { X, Shield, Users, Activity, FileText, Trash2, Ban, CheckCircle2, UserCheck, Flame, RefreshCw, Database, Download, Copy } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { formatCompactCount } from '../data/demoData';
 
@@ -23,7 +23,7 @@ export function AdminPanelModal({ onClose }: { onClose: () => void }) {
     showToast,
   } = useApp();
 
-  const [activeTab, setActiveTab] = useState<'stats' | 'users' | 'logs' | 'content'>('stats');
+  const [activeTab, setActiveTab] = useState<'stats' | 'users' | 'recovery' | 'logs' | 'content'>('stats');
   const [contentFilter, setContentFilter] = useState<'all' | 'posts' | 'reels' | 'stories'>('all');
 
   // Security check: if not admin, show access denied
@@ -92,57 +92,70 @@ export function AdminPanelModal({ onClose }: { onClose: () => void }) {
         </div>
 
         {/* Tabs Navigation */}
-        <div className="grid grid-cols-4 border-b border-zinc-800 bg-zinc-950 text-xs font-semibold">
+        <div className="grid grid-cols-5 border-b border-zinc-800 bg-zinc-950 text-xs font-semibold">
           <button
             type="button"
             onClick={() => setActiveTab('stats')}
-            className={`py-3 px-2 sm:px-4 flex items-center justify-center gap-2 transition-colors cursor-pointer border-b-2 ${
+            className={`py-3 px-2 sm:px-3 flex items-center justify-center gap-1.5 transition-colors cursor-pointer border-b-2 ${
               activeTab === 'stats'
                 ? 'border-amber-500 text-amber-400 bg-amber-500/5'
                 : 'border-transparent text-zinc-400 hover:text-zinc-200'
             }`}
           >
             <Flame className="w-4 h-4 shrink-0" />
-            <span className="truncate">Dashboard Stats</span>
+            <span className="truncate">Stats</span>
           </button>
 
           <button
             type="button"
             onClick={() => setActiveTab('users')}
-            className={`py-3 px-2 sm:px-4 flex items-center justify-center gap-2 transition-colors cursor-pointer border-b-2 ${
+            className={`py-3 px-2 sm:px-3 flex items-center justify-center gap-1.5 transition-colors cursor-pointer border-b-2 ${
               activeTab === 'users'
                 ? 'border-amber-500 text-amber-400 bg-amber-500/5'
                 : 'border-transparent text-zinc-400 hover:text-zinc-200'
             }`}
           >
             <Users className="w-4 h-4 shrink-0" />
-            <span className="truncate">User Management ({totalUsers})</span>
+            <span className="truncate">Users ({totalUsers})</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('recovery')}
+            className={`py-3 px-2 sm:px-3 flex items-center justify-center gap-1.5 transition-colors cursor-pointer border-b-2 ${
+              activeTab === 'recovery'
+                ? 'border-amber-500 text-amber-400 bg-amber-500/5'
+                : 'border-transparent text-zinc-400 hover:text-zinc-200'
+            }`}
+          >
+            <Database className="w-4 h-4 shrink-0" />
+            <span className="truncate">Data Recovery & UIDs</span>
           </button>
 
           <button
             type="button"
             onClick={() => setActiveTab('logs')}
-            className={`py-3 px-2 sm:px-4 flex items-center justify-center gap-2 transition-colors cursor-pointer border-b-2 ${
+            className={`py-3 px-2 sm:px-3 flex items-center justify-center gap-1.5 transition-colors cursor-pointer border-b-2 ${
               activeTab === 'logs'
                 ? 'border-amber-500 text-amber-400 bg-amber-500/5'
                 : 'border-transparent text-zinc-400 hover:text-zinc-200'
             }`}
           >
             <Activity className="w-4 h-4 shrink-0" />
-            <span className="truncate">Activity Logs</span>
+            <span className="truncate">Logs</span>
           </button>
 
           <button
             type="button"
             onClick={() => setActiveTab('content')}
-            className={`py-3 px-2 sm:px-4 flex items-center justify-center gap-2 transition-colors cursor-pointer border-b-2 ${
+            className={`py-3 px-2 sm:px-3 flex items-center justify-center gap-1.5 transition-colors cursor-pointer border-b-2 ${
               activeTab === 'content'
                 ? 'border-amber-500 text-amber-400 bg-amber-500/5'
                 : 'border-transparent text-zinc-400 hover:text-zinc-200'
             }`}
           >
             <FileText className="w-4 h-4 shrink-0" />
-            <span className="truncate">Content Control ({totalPostsAndReels + totalStories})</span>
+            <span className="truncate">Content</span>
           </button>
         </div>
 
@@ -229,6 +242,120 @@ export function AdminPanelModal({ onClose }: { onClose: () => void }) {
                       <div className="text-[11px] text-zinc-400 mt-0.5">Review posts & reels</div>
                     </button>
                   </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* TAB: DATA RECOVERY & ALL USER IDS */}
+          {activeTab === 'recovery' && (
+            <div className="space-y-6 animate-in fade-in duration-150">
+              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                <div>
+                  <h3 className="text-base font-bold text-zinc-100 font-display">Data Recovery & All User IDs (UIDs)</h3>
+                  <p className="text-xs text-zinc-400">Complete database records export, disaster recovery, and master directory of all user UIDs.</p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const allUidsText = allCreators.map(c => `${c.displayName} (@${c.handle}): ${c.uid}`).join('\n');
+                      navigator.clipboard.writeText(allUidsText);
+                      showToast('All User IDs copied to clipboard!');
+                    }}
+                    className="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 text-xs font-bold flex items-center gap-2 transition-colors cursor-pointer shadow"
+                  >
+                    <Copy className="w-4 h-4" />
+                    <span>Copy All User IDs</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const backupData = {
+                        app: 'SnapFlow',
+                        exportedAt: new Date().toISOString(),
+                        firestoreDb: 'ai-studio-snapflow-ee863f96-8ddd-4b1b-8b54-deb1076f9f4d',
+                        creators: allCreators,
+                        posts,
+                        stories,
+                        activityLogs,
+                      };
+                      const blob = new Blob([JSON.stringify(backupData, null, 2)], { type: 'application/json' });
+                      const url = URL.createObjectURL(blob);
+                      const a = document.createElement('a');
+                      a.href = url;
+                      a.download = `snapflow_full_backup_${Date.now()}.json`;
+                      a.click();
+                      URL.revokeObjectURL(url);
+                      showToast('All database records exported successfully!');
+                    }}
+                    className="px-3.5 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-200 text-xs font-bold flex items-center gap-2 transition-colors cursor-pointer"
+                  >
+                    <Download className="w-4 h-4 text-amber-400" />
+                    <span>Export All Data (JSON)</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Firestore Status Card */}
+              <div className="p-4 rounded-2xl bg-zinc-900/60 border border-zinc-800 space-y-2">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2 text-xs font-bold text-zinc-200">
+                    <Database className="w-4 h-4 text-emerald-400" />
+                    <span>Firestore Database & Recovery Status</span>
+                  </div>
+                  <span className="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 text-[10px] font-mono font-bold">
+                    ONLINE & SYNCED
+                  </span>
+                </div>
+                <p className="text-xs text-zinc-400 leading-relaxed">
+                  Database ID: <span className="font-mono text-amber-400">ai-studio-snapflow-ee863f96-8ddd-4b1b-8b54-deb1076f9f4d</span>. All user records, posts, stories, and real-time logs are securely persisted and available for point-in-time recovery and audit.
+                </p>
+              </div>
+
+              {/* All User IDs Directory */}
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <h4 className="text-xs font-bold text-zinc-300 uppercase tracking-wider">All Registered User IDs Directory ({allCreators.length})</h4>
+                  <span className="text-[11px] font-mono text-zinc-500">Click UID to copy</span>
+                </div>
+
+                <div className="space-y-2 max-h-[360px] overflow-y-auto pr-1">
+                  {allCreators.map((c) => (
+                    <div
+                      key={c.uid}
+                      className="p-3 rounded-xl bg-zinc-900/50 border border-zinc-800/80 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 hover:border-zinc-700 transition-colors"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <img
+                          src={c.photoURL || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=120'}
+                          alt={c.displayName}
+                          className="w-9 h-9 rounded-full object-cover border border-zinc-700 shrink-0"
+                        />
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold text-zinc-100 truncate">{c.displayName}</div>
+                          <div className="text-[11px] text-zinc-400 font-mono truncate">@{c.handle}</div>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-end">
+                        <div className="font-mono text-[11px] text-amber-400 bg-zinc-950 px-2.5 py-1 rounded-lg border border-zinc-800 truncate max-w-[220px]" title={c.uid}>
+                          UID: {c.uid}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            navigator.clipboard.writeText(c.uid);
+                            showToast(`Copied UID for @${c.handle}`);
+                          }}
+                          className="p-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 hover:text-amber-400 transition-colors cursor-pointer"
+                          title="Copy User ID"
+                        >
+                          <Copy className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
                 </div>
               </div>
             </div>

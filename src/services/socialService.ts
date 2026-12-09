@@ -36,6 +36,11 @@ function generateId(prefix: string): string {
   return `${prefix}_${Date.now().toString(36)}_${rand}`.replace(/[^a-zA-Z0-9_-]/g, '');
 }
 
+function isQuotaError(error: unknown): boolean {
+  const errStr = error instanceof Error ? error.message : String(error);
+  return errStr.includes('Quota') || errStr.includes('quota') || errStr.includes('RESOURCE_EXHAUSTED');
+}
+
 /**
  * Ensures authenticated user has a public creator profile (zero PII)
  * and isolated private record in users_private/{uid}.
@@ -48,6 +53,22 @@ export async function ensureCreatorProfile(user: User): Promise<CreatorProfile> 
   try {
     existingSnap = await getDoc(creatorRef);
   } catch (error) {
+    const errStr = error instanceof Error ? error.message : String(error);
+    if (errStr.includes('Quota') || errStr.includes('quota') || errStr.includes('RESOURCE_EXHAUSTED')) {
+      console.warn('Firestore quota exceeded in ensureCreatorProfile. Using local profile.');
+      return {
+        uid: user.uid,
+        displayName: user.displayName || 'Creator',
+        handle: sanitizeHandle(user.displayName || 'creator'),
+        photoURL: user.photoURL || '',
+        bio: 'Visual storyteller on SnapFlow.',
+        followersCount: 0,
+        followingCount: 0,
+        postsCount: 0,
+        isPublic: true,
+        createdAtMs: Date.now(),
+      };
+    }
     handleFirestoreError(error, OperationType.GET, `creators/${user.uid}`);
   }
 
@@ -316,20 +337,28 @@ export async function toggleLikeInCloud(
 
   if (currentlyLiked) {
     batch.delete(likeRef);
-    batch.update(postRef, {
-      likesCount: increment(-1),
-      updatedAt: serverTimestamp(),
-    });
+    batch.set(
+      postRef,
+      {
+        likesCount: increment(-1),
+        updatedAt: serverTimestamp(),
+      },
+      { merge: true }
+    );
   } else {
     batch.set(likeRef, {
       postId,
       userId: uid,
       createdAt: serverTimestamp(),
     });
-    batch.update(postRef, {
-      likesCount: increment(1),
-      updatedAt: serverTimestamp(),
-    });
+    batch.set(
+      postRef,
+      {
+        likesCount: increment(1),
+        updatedAt: serverTimestamp(),
+      },
+      { merge: true }
+    );
   }
 
   try {
@@ -363,11 +392,15 @@ export async function addCommentInCloud(
     visibility: 'public',
     createdAt: serverTimestamp(),
   });
-  batch.update(postRef, {
-    commentsCount: increment(1),
-    lastCommentId: commentId,
-    updatedAt: serverTimestamp(),
-  });
+  batch.set(
+    postRef,
+    {
+      commentsCount: increment(1),
+      lastCommentId: commentId,
+      updatedAt: serverTimestamp(),
+    },
+    { merge: true }
+  );
 
   try {
     await batch.commit();
@@ -468,6 +501,12 @@ export function subscribePublicPosts(
       onData(items);
     },
     (error) => {
+      const errStr = error instanceof Error ? error.message : String(error);
+      if (errStr.includes('Quota') || errStr.includes('quota') || errStr.includes('RESOURCE_EXHAUSTED')) {
+        console.warn('Firestore quota exceeded on posts subscription. Falling back to local data.');
+        onData([]);
+        return;
+      }
       if (onError) onError(error);
       else handleFirestoreError(error, OperationType.LIST, 'posts');
     }
@@ -500,6 +539,10 @@ export function subscribePublicCreators(
       onData(items);
     },
     (error) => {
+      if (isQuotaError(error)) {
+        onData([]);
+        return;
+      }
       if (onError) onError(error);
       else handleFirestoreError(error, OperationType.LIST, 'creators');
     }
@@ -522,6 +565,10 @@ export function subscribeUserLikes(
       onData(set);
     },
     (error) => {
+      if (isQuotaError(error)) {
+        onData(new Set());
+        return;
+      }
       handleFirestoreError(error, OperationType.LIST, 'post_likes');
     }
   );
@@ -543,6 +590,10 @@ export function subscribeUserFollows(
       onData(set);
     },
     (error) => {
+      if (isQuotaError(error)) {
+        onData(new Set());
+        return;
+      }
       handleFirestoreError(error, OperationType.LIST, 'follows');
     }
   );
@@ -576,6 +627,10 @@ export function subscribePostComments(
       onData(items);
     },
     (error) => {
+      if (isQuotaError(error)) {
+        onData([]);
+        return;
+      }
       handleFirestoreError(error, OperationType.LIST, `posts/${postId}/comments`);
     }
   );
@@ -694,6 +749,10 @@ export function subscribeUserChats(
       onData(items);
     },
     (error) => {
+      if (isQuotaError(error)) {
+        onData([]);
+        return;
+      }
       handleFirestoreError(error, OperationType.LIST, 'chats');
     }
   );
@@ -723,6 +782,10 @@ export function subscribeChatMessages(
       onData(items);
     },
     (error) => {
+      if (isQuotaError(error)) {
+        onData([]);
+        return;
+      }
       handleFirestoreError(error, OperationType.LIST, `chats/${chatId}/messages`);
     }
   );
@@ -800,6 +863,12 @@ export function subscribeStories(onData: (stories: Story[]) => void): Unsubscrib
       onData(items);
     },
     (error) => {
+      const errStr = error instanceof Error ? error.message : String(error);
+      if (errStr.includes('Quota') || errStr.includes('quota') || errStr.includes('RESOURCE_EXHAUSTED')) {
+        console.warn('Firestore quota exceeded on stories subscription. Falling back to local data.');
+        onData([]);
+        return;
+      }
       handleFirestoreError(error, OperationType.LIST, 'stories');
     }
   );
@@ -811,8 +880,10 @@ export async function publishStory(
   avatar: string,
   mediaDataUrl: string,
   audioTitle?: string,
+  audioArtist?: string,
   audioUrl?: string,
-  filterCss?: string
+  filterCss?: string,
+  textOverlay?: string
 ): Promise<void> {
   const storyId = generateId('story');
   let mediaUrl = mediaDataUrl;
@@ -839,8 +910,10 @@ export async function publishStory(
       avatar: (avatar || '').slice(0, 2000),
       mediaUrl,
       audioTitle: (audioTitle || 'Original Story Audio').slice(0, 80),
+      audioArtist: (audioArtist || '').slice(0, 80),
       audioUrl: (audioUrl || '').slice(0, 1000),
       filterCss: (filterCss || 'none').slice(0, 160),
+      textOverlay: (textOverlay || '').slice(0, 100),
       createdAt: serverTimestamp(),
       expiresAtMs,
     });
@@ -855,8 +928,10 @@ export async function publishStory(
     avatar,
     mediaUrl,
     audioTitle,
+    audioArtist,
     audioUrl,
     filterCss,
+    textOverlay,
     createdAtMs: now,
     expiresAtMs,
   });

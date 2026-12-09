@@ -65,10 +65,12 @@ export interface FeedPost {
   caption: string;
   editorSource: EditorSource;
   audioTitle: string;
+  audioArtist?: string;
   audioMood: AudioMood;
   motionPreset: MotionPreset;
   filterCss: string;
   audioUrl?: string;
+  textOverlay?: string;
   likesCount: number;
   commentsCount: number;
   visibility: 'public';
@@ -94,10 +96,12 @@ export interface PublishDraft {
   editorSource: EditorSource;
   defaultCaption: string;
   audioTitle: string;
+  audioArtist?: string;
   audioMood: AudioMood;
   motionPreset: MotionPreset;
   filterCss: string;
   audioUrl?: string;
+  textOverlay?: string;
 }
 
 export interface Story {
@@ -107,8 +111,10 @@ export interface Story {
   avatar: string;
   mediaUrl: string;
   audioTitle?: string;
+  audioArtist?: string;
   audioUrl?: string;
   filterCss?: string;
+  textOverlay?: string;
   createdAtMs: number;
   expiresAtMs: number;
 }

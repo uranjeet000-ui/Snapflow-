@@ -42,8 +42,11 @@ export function handleFirestoreError(
   operationType: OperationType,
   path: string | null
 ): never {
+  const errStr = error instanceof Error ? error.message : String(error);
+  const isQuota = errStr.includes('Quota') || errStr.includes('quota') || errStr.includes('RESOURCE_EXHAUSTED');
+
   const errInfo: FirestoreErrorInfo = {
-    error: error instanceof Error ? error.message : String(error),
+    error: errStr,
     authInfo: {
       userId: auth.currentUser?.uid,
       email: auth.currentUser?.email,
@@ -59,6 +62,12 @@ export function handleFirestoreError(
     operationType,
     path,
   };
+
+  if (isQuota) {
+    console.warn('Firestore Quota Exceeded (running in graceful local/offline mode):', JSON.stringify(errInfo));
+    throw new Error('Quota exceeded. Free daily read/write limit reached. App is running in local studio mode.');
+  }
+
   console.error('Firestore Error: ', JSON.stringify(errInfo));
   throw new Error(JSON.stringify(errInfo));
 }

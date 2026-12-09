@@ -31,7 +31,7 @@ export function PosterMaker() {
   const [subheadline, setSubheadline] = useState('An intimate evening of indie folk & original stories');
   const [footerLine, setFooterLine] = useState('SATURDAY 14 DEC · 7:30 PM · BANDRA STUDIO');
   const [accentHex, setAccentHex] = useState('#f59e0b');
-  const [audiusSong, setAudiusSong] = useState<{ title: string; streamUrl: string } | null>(null);
+  const [audiusSong, setAudiusSong] = useState<{ title: string; artist: string; streamUrl: string } | null>(null);
   const [musicModalOpen, setMusicModalOpen] = useState(false);
 
   useEffect(() => {
@@ -375,8 +375,8 @@ export function PosterMaker() {
       <AudiusMusicModal
         isOpen={musicModalOpen}
         onClose={() => setMusicModalOpen(false)}
-        onSelectSong={(title, streamUrl) => {
-          setAudiusSong({ title, streamUrl });
+        onSelectSong={(title, artist, streamUrl) => {
+          setAudiusSong({ title, artist, streamUrl });
         }}
       />
     </div>

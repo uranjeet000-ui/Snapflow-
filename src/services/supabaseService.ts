@@ -64,7 +64,7 @@ export async function syncPostToSupabase(post: { id: string; authorId: string; a
   }
 }
 
-export async function syncStoryToSupabase(story: { id: string; userId: string; username: string; avatar: string; mediaUrl: string; audioTitle?: string; audioUrl?: string; filterCss?: string; createdAtMs: number; expiresAtMs: number }) {
+export async function syncStoryToSupabase(story: { id: string; userId: string; username: string; avatar: string; mediaUrl: string; audioTitle?: string; audioArtist?: string; audioUrl?: string; filterCss?: string; textOverlay?: string; createdAtMs: number; expiresAtMs: number }) {
   try {
     const { error } = await supabase.from('stories').upsert({
       id: story.id,

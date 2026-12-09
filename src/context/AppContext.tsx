@@ -1265,8 +1265,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     async (
       mediaDataUrl: string,
       audioTitle: string,
+      audioArtist?: string,
       audioUrl?: string,
-      filterCss?: string
+      filterCss?: string,
+      textOverlay?: string
     ) => {
       const myUid = user?.uid || currentCreator.uid;
       await publishStory(
@@ -1275,11 +1277,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         currentCreator.photoURL,
         mediaDataUrl,
         audioTitle,
+        audioArtist,
         audioUrl,
-        filterCss
+        filterCss,
+        textOverlay
       );
       setDraftStoryMediaUrl(null);
-      showToast('Your 24-hour story with music has been published!');
+      showToast('Your 24-hour story with music & edits has been published!');
     },
     [user?.uid, currentCreator, showToast]
   );

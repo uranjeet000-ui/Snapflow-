@@ -40,7 +40,7 @@ export function PhotoEditor() {
   const [warmth, setWarmth] = useState(18);
   const [vignette, setVignette] = useState(28);
   const [stampText, setStampText] = useState('');
-  const [audiusSong, setAudiusSong] = useState<{ title: string; streamUrl: string } | null>(null);
+  const [audiusSong, setAudiusSong] = useState<{ title: string; artist: string; streamUrl: string } | null>(null);
   const [musicModalOpen, setMusicModalOpen] = useState(false);
 
   const sourceUrl = useMemo(() => {
@@ -342,8 +342,8 @@ export function PhotoEditor() {
       <AudiusMusicModal
         isOpen={musicModalOpen}
         onClose={() => setMusicModalOpen(false)}
-        onSelectSong={(title, streamUrl) => {
-          setAudiusSong({ title, streamUrl });
+        onSelectSong={(title, artist, streamUrl) => {
+          setAudiusSong({ title, artist, streamUrl });
         }}
       />
     </div>

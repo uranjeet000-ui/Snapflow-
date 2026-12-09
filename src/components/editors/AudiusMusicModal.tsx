@@ -10,7 +10,7 @@ import { fetchTrendingTracks, getAudiusStreamUrl, searchAudiusTracks, type Audiu
 interface AudiusMusicModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSelectSong: (title: string, streamUrl: string) => void;
+  onSelectSong: (title: string, artist: string, streamUrl: string) => void;
 }
 
 export function AudiusMusicModal({ isOpen, onClose, onSelectSong }: AudiusMusicModalProps) {
@@ -87,8 +87,9 @@ export function AudiusMusicModal({ isOpen, onClose, onSelectSong }: AudiusMusicM
       audioRef.current = null;
     }
     const streamUrl = getAudiusStreamUrl(track.id);
-    const title = `${track.title} · ${track.user?.name || 'Audius Artist'}`;
-    onSelectSong(title, streamUrl);
+    const title = track.title;
+    const artist = track.user?.name || 'Independent Artist';
+    onSelectSong(title, artist, streamUrl);
     onClose();
   };
 
